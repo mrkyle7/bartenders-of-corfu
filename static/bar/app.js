@@ -1050,9 +1050,6 @@ function cardFace(card, { claimable, owner, index, compact, pile } = {}) {
             }
         }
     }
-    if (isOrder && owner) {
-        face.append(h('span.card-reserved', { text: 'Reserved', 'aria-hidden': 'true' }));
-    }
     if (card.card_type === 'ice' && owner) {
         // The ice left on it: each sells one double on the rocks
         const left = card.ice_tokens ?? 0;
@@ -1561,6 +1558,7 @@ function mat(pid) {
         h('div.bar-area', {},
             glass(pid, 0, { interactive }),
             glass(pid, 1, { interactive }),
+            reservedSlot(pid),
             taking ? mouth() : null,
             interactive ? sellBoth() : null),
         h('div.body-area', {},
@@ -1568,11 +1566,37 @@ function mat(pid) {
             drunkTrack(pid),
             oldSpecials() ? matSpecials(pid, { interactive }) : null)),
     h('div.mat-cards', { role: 'group', 'aria-label': isMe ? 'Your cards' : `${seatName(pid)}'s cards` },
-        ps.reserved_order ? cardFace(ps.reserved_order, { owner: pid, compact: !isMe }) : null,
         ps.cards.length
             ? ps.cards.map((c, i) => cardFace(c, { owner: pid, index: i, compact: !isMe }))
-            : ps.reserved_order ? null : h('span.zone-empty', { text: 'No cards claimed yet' })));
+            : h('span.zone-empty', { text: 'No cards claimed yet' })));
 }
+
+// The reserved order stands on the bar beside the glasses that will fill it.
+// An empty spot is a dashed outline; on your turn it says how to fill it.
+function reservedSlot(pid) {
+    const order = gs().player_states[pid].reserved_order;
+    const isMe = pid === me.id;
+    const canReserve = isMe && actionsOf('reserve_order').length > 0;
+    return h('div.reserve-spot', { cls: order ? 'is-held' : '', 'data-loc': `reserve-${pid}` },
+        order
+            ? cardFace(order, { owner: pid, compact: !isMe })
+            : h('div.reserve-empty', {
+                role: 'img',
+                cls: canReserve ? 'is-open' : '',
+                'aria-label': isMe ? 'No order reserved' : `${seatName(pid)} has no order reserved`,
+            }, canReserve ? h('span', { text: 'Tap an order to keep it here' }) : null),
+        h('span.glass-label', { text: 'Reserved order' }));
+}
+
+// Stand each reserved order on the same line as the glass bottoms, so its
+// plaque lines up with theirs: the glasses' height comes from their artwork.
+function standReservedOrders() {
+    for (const bar of document.querySelectorAll('.bar-area')) {
+        const glass = bar.querySelector('.glass-spot .glass');
+        if (glass) bar.style.setProperty('--stand', `${glass.offsetHeight}px`);
+    }
+}
+window.addEventListener('resize', standReservedOrders);
 
 // ─── Menu and log ───────────────────────────────────────────────────────────
 
@@ -1948,11 +1972,11 @@ function chalkboard() {
     const all = moves.map((m, i) => ({ n: i + 1, text: describeMove(m, nameOf), mine: m.player_id === me.id })).reverse();
     const shown = ui.historyOpen ? all : all.slice(0, RECENT_MOVES);
     // The opening display sits at the very start, shown once the history reaches it
-    if (openingDisplay && (ui.historyOpen || all.length <= RECENT_MOVES)) shown.push({ n: 0, text: openingDisplay, mine: false });
+    if (openingDisplay && (ui.historyOpen || all.length <= RECENT_MOVES)) shown.push({ n: 0, text: openingDisplay, mine: false, opening: true });
     return h('section.chalk', { 'aria-label': 'What happened' },
         h('h2.chalk-title', { text: 'What happened' }),
         shown.length
-            ? h('ol.chalk-list', { reversed: true, start: all.length }, shown.map((m) => h('li', { cls: m.mine ? 'is-mine' : '', value: m.n, text: m.text })))
+            ? h('ol.chalk-list', { reversed: true, start: all.length }, shown.map((m) => h('li', { cls: m.opening ? 'is-opening' : m.mine ? 'is-mine' : '', value: m.opening ? undefined : m.n, text: m.text })))
             : h('p.chalk-empty', { text: 'Nothing yet. First round’s on the house.' }),
         all.length > RECENT_MOVES
             ? h('button.btn.tiny.chalk-more', {
@@ -2199,6 +2223,7 @@ function render({ force = false } = {}) {
         h('div.extras', {}, chalkboard()),
         housekeeping(),
     ].filter(Boolean));
+    standReservedOrders();
     renderSheet();
     renderOverview();
     ending();

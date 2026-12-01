@@ -424,9 +424,8 @@ rule FreeActionTurnLogic {
     -- unused free action could be used right now. claim_card counts only while
     -- the player can afford a card in row 1 or row 3; refresh_orders_row only
     -- at drunk 2+ with orders to clear; refresh_ability_row only at drunk 3+
-    -- with ability cards to swipe; reserve_order never holds the turn open
-    -- (it can be done before the main action, or after it while another free
-    -- action keeps the turn going). Card-granted free actions count
+    -- with ability cards to swipe; reserve_order only with no reserved order
+    -- and an order on the table. Card-granted free actions count
     -- while unused.
     requires: true  -- applied inline in each action handler
 }

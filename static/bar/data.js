@@ -238,7 +238,7 @@ export const RULES = [
             'Sell one glass or both. One spirit with one kind of mixer: 1 point. Two of the same spirit with one kind of mixer: 3. Tequila slammer (two tequila, nothing else): 3. A double with nothing else, over a token from an Ice card: 3 (“on the rocks”; not tequila).',
             'Cocktails score 10 (Long Island Iced Tea 15) and must match the recipe exactly, specials included. The Drinks menu lists them all.',
             'Serve a drink an order is calling for and you get its bonus too: +2 simple drinks or on the rocks, +3 slammer, +4 cocktails, +5 Long Island. Each glass serves one order; bonuses aren’t doubled.',
-            'Reserve an order (free, once a turn, best before your main action: the turn doesn’t wait for it): take it from the orders row to keep by your mat. Only you can serve it. You hold one at a time, and can reserve another once it’s served.',
+            'Reserve an order (free, once a turn): take it from the orders row to keep by your mat. Only you can serve it. You hold one at a time, and can reserve another once it’s served.',
         ],
     },
     {

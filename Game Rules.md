@@ -104,7 +104,7 @@ Which mixers go with which spirit:
 
 A served order goes on the order discard pile and the next one is dealt. Each glass serves at most one order, so selling both can serve two. Order bonuses aren't doubled by a cup doubler, and no specialist bonus is added to them.
 
-**Reserving an order** (free action, once a turn): take an order from the orders row and put it by your mat. Only you can serve it, by selling a drink it asks for, and a new order is dealt into the row. Reserve before your main action: your turn doesn't wait for it afterwards. You can hold one reserved order at a time: reserve another only once you've served it. A drink that matches your reserved order serves it rather than one on the table. Clearing the orders row leaves reserved orders alone. If you're out of the game, your reserved order goes on the order discard pile.
+**Reserving an order** (free action, once a turn): take an order from the orders row and put it by your mat. Only you can serve it, by selling a drink it asks for, and a new order is dealt into the row. You can hold one reserved order at a time: reserve another only once you've served it. A drink that matches your reserved order serves it rather than one on the table. Clearing the orders row leaves reserved orders alone. If you're out of the game, your reserved order goes on the order discard pile.
 
 ## Having a drink
 

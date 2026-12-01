@@ -236,6 +236,8 @@ def _usable_now(gs: GameState, ps: "PlayerState", action_type: str) -> bool:
             and row is not None
             and bool(row.cards)
         )
+    if action_type == RESERVE_ORDER:
+        return ps.reserved_order is None and bool(_reservable_orders(gs))
     return True
 
 
@@ -306,8 +308,7 @@ def _available_free_actions(
     plus claiming a card, clearing the orders row, swiping the ability row
     and reserving an order, which everyone has.
     With ``usable_only`` the everyone-has ones count only when they could be
-    done right now, so they don't hold the turn open for nothing (reserving
-    an order never counts).
+    done right now, so they don't hold the turn open for nothing.
     """
     actions = set()
     for card_dict in ps.cards:
@@ -322,12 +323,6 @@ def _available_free_actions(
         if usable_only and not _usable_now(gs, ps, action_type):
             continue
         actions.add(action_type)
-    if usable_only:
-        # Reserving an order never holds the turn open on its own: there's
-        # nearly always an order to reserve, so it would stop every turn
-        # ending by itself. Reserve before the main action, or after it while
-        # another free action keeps the turn going.
-        actions.discard(RESERVE_ORDER)
     return actions
 
 

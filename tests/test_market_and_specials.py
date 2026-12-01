@@ -62,6 +62,19 @@ def _deal_songs(gs: GameState, *spirits: str) -> list[Card]:
     return wanted
 
 
+def _holding_a_reservation(ps) -> None:
+    """Give the player a reserved order, so reserving another can't hold
+    their turn open."""
+    ps.reserved_order = Card(
+        id="o-held",
+        card_type="order",
+        name="Mojito",
+        drink="cocktail",
+        cocktail="Mojito",
+        bonus=4,
+    ).to_dict()
+
+
 def _order(name: str, drink: str, bonus: int, **kw) -> Card:
     return Card(
         id=f"o-{name}", card_type="order", name=name, drink=drink, bonus=bonus, **kw
@@ -205,6 +218,7 @@ def test_turn_waits_while_a_claim_is_possible_then_ends_after_it():
 def test_turn_ends_straight_after_the_main_action_when_nothing_free_is_left():
     gs = _game()
     pid, ps = _me(gs)
+    _holding_a_reservation(ps)
     ps.bladder = [Ingredient.SODA]
     gs, _ = go_for_a_wee(gs, pid)
     assert gs.player_turn != pid
@@ -437,6 +451,7 @@ def test_the_display_is_not_refilled_while_the_taker_still_has_free_actions():
         Card(id="c-store", card_type="store", name="Rum Store", spirit_type="RUM")
     ]
     ps.bladder = [Ingredient.RUM]
+    _holding_a_reservation(ps)
     bag = len(gs.bag_contents)
 
     gs, payload = _take_three_from_the_display(gs)
@@ -1019,6 +1034,7 @@ def _entrepreneur(gs: GameState):
     )
     ps.cups[0] = Cup(ingredients=[Ingredient.VODKA, Ingredient.COLA])
     ps.bladder = [Ingredient.SODA]
+    _holding_a_reservation(ps)
     return pid, ps
 
 
@@ -1093,6 +1109,7 @@ def _with_card(spirit: str):
     ps.cups[1] = Cup(ingredients=[Ingredient.GIN, Ingredient.TONIC])
     ps.bladder = [Ingredient.SODA]
     _row(gs, 3).cards = []  # nothing to claim holding the turn open
+    _holding_a_reservation(ps)
     return gs, pid
 
 
@@ -1483,3 +1500,15 @@ def test_bots_can_reserve_and_count_the_reserved_bonus():
     assert [(a.params["points"], a.params.get("order")) for a in sells] == [
         (3, "Rum and Cola")
     ]
+
+
+def test_a_possible_reservation_holds_the_turn_open():
+    gs = _game()
+    pid, ps = _me(gs)
+    _row(gs, 3).cards = []  # nothing to claim
+    ps.bladder = [Ingredient.SODA]
+    gs, _ = go_for_a_wee(gs, pid)
+    assert gs.player_turn == pid
+    gs, payload = end_turn(gs, pid)
+    assert gs.player_turn != pid
+    assert "reserve_order" in payload["forfeited_free_actions"]
