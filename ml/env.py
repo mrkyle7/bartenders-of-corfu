@@ -365,6 +365,8 @@ class BartendersEnv(gym.Env):
             )
         elif t == "refresh_card_row":
             gs, _ = actions.refresh_card_row(gs, pid, p["row_position"])
+        elif t == "reserve_order":
+            gs, _ = actions.reserve_order(gs, pid, p["card_id"])
         else:
             raise ValueError(f"Unknown action: {t}")
 
@@ -554,6 +556,8 @@ class BartendersEnv(gym.Env):
             )
         elif t == "refresh_card_row":
             gs, _ = actions.refresh_card_row(gs, player_id, p["row_position"])
+        elif t == "reserve_order":
+            gs, _ = actions.reserve_order(gs, player_id, p["card_id"])
 
         return gs
 

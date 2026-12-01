@@ -186,6 +186,7 @@ export const FREE_ACTIONS = {
     claim_card: 'Claim a card',
     refresh_orders_row: 'Clear the orders',
     refresh_ability_row: 'Swipe the abilities',
+    reserve_order: 'Reserve an order',
     take_ingredients: 'Take (free)',
     sell_cup: 'Sell (free)',
     go_for_a_wee: 'Wee (free)',
@@ -237,6 +238,7 @@ export const RULES = [
             'Sell one glass or both. One spirit with one kind of mixer: 1 point. Two of the same spirit with one kind of mixer: 3. Tequila slammer (two tequila, nothing else): 3. A double with nothing else, over a token from an Ice card: 3 (“on the rocks”; not tequila).',
             'Cocktails score 10 (Long Island Iced Tea 15) and must match the recipe exactly, specials included. The Drinks menu lists them all.',
             'Serve a drink an order is calling for and you get its bonus too: +2 simple drinks or on the rocks, +3 slammer, +4 cocktails, +5 Long Island. Each glass serves one order; bonuses aren’t doubled.',
+            'Reserve an order (free, once a turn, best before your main action: the turn doesn’t wait for it): take it from the orders row to keep by your mat. Only you can serve it. You hold one at a time, and can reserve another once it’s served.',
         ],
     },
     {
@@ -313,11 +315,15 @@ export function describeMove(move, nameOf) {
         case 'sell_cup': {
             const cups = a.sold_cups ?? [a];
             const drinks = cups.map((c) => drinkName(c.ingredients ?? [], c.declared_specials ?? [])).join(' and ');
-            const orders = (a.orders ?? []).map((o) => o.name);
+            const orders = (a.orders ?? []).map((o) => (o.reserved ? `reserved ${o.name}` : o.name));
             return `${who} sold ${drinks} for ${a.points_earned} points${orders.length ? `, serving the ${orders.join(' and ')} order` : ''}`;
         }
         case 'drink_cup': return `${who} downed a glass of ${list(a.ingredients)}`;
         case 'go_for_a_wee': return `${who} went for a wee`;
+        case 'reserve_order': {
+            const dealt = a.cards_dealt ?? [];
+            return `${who} reserved ${a.card_name ? `the ${a.card_name} order` : 'an order'}${dealt.length ? `. ${dealt.join(', ')} appeared in its place` : ''}`;
+        }
         case 'claim_card': {
             const dealt = a.cards_dealt ?? [];
             return `${who} claimed ${a.card_name ?? 'a card'}${dealt.length ? `. ${dealt.join(', ')} appeared in its place` : ''}`;

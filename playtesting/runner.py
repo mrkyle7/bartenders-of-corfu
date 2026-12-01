@@ -228,6 +228,8 @@ class GameRunner:
             )
         elif t == "refresh_card_row":
             gs, _ = actions.refresh_card_row(gs, player_id, p["row_position"])
+        elif t == "reserve_order":
+            gs, _ = actions.reserve_order(gs, player_id, p["card_id"])
         else:
             raise GameException(f"Unknown action type: {t}", status_code=500)
 

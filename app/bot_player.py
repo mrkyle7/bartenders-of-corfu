@@ -226,6 +226,8 @@ def _execute_action(
         )
     elif t == "refresh_card_row":
         game_manager.refresh_card_row(game, player_id, p["row_position"])
+    elif t == "reserve_order":
+        game_manager.reserve_order(game, player_id, p["card_id"])
     else:
         raise GameException(f"Unknown action type: {t}", status_code=500)
 

@@ -44,6 +44,7 @@ Each turn you take **one main action**, and any **free actions** you have, befor
 - Claim a card
 - Swipe the ability row (drunk 3 or more)
 - Clear the orders row (drunk 2 or more)
+- Reserve an order (see "Orders")
 - Whatever your free-action cards give you (see "Cards")
 - Pour or drink from a Store card (any number of times)
 
@@ -103,6 +104,8 @@ Which mixers go with which spirit:
 
 A served order goes on the order discard pile and the next one is dealt. Each glass serves at most one order, so selling both can serve two. Order bonuses aren't doubled by a cup doubler, and no specialist bonus is added to them.
 
+**Reserving an order** (free action, once a turn): take an order from the orders row and put it by your mat. Only you can serve it, by selling a drink it asks for, and a new order is dealt into the row. Reserve before your main action: your turn doesn't wait for it afterwards. You can hold one reserved order at a time: reserve another only once you've served it. A drink that matches your reserved order serves it rather than one on the table. Clearing the orders row leaves reserved orders alone. If you're out of the game, your reserved order goes on the order discard pile.
+
 ## Having a drink
 
 *Bartending is thirsty work. A drink or two helps; too many and you're off in an ambulance.*
@@ -131,7 +134,7 @@ A served order goes on the order discard pile and the next one is dealt. Each gl
 - Take a karaoke card or an ability card if your bladder holds its cost. The cost is only checked: those ingredients stay in your bladder. Stored spirits don't count.
 - A karaoke song also needs you to be **drunk 3 or more**.
 - A claimed card is replaced from the top of the ability deck; if the deck and its discard pile are both empty, the space stays empty.
-- Orders can't be claimed: you serve them by selling the drink.
+- Orders can't be claimed: you serve them by selling the drink (or reserve one, see "Orders").
 
 **Clearing the rows** (free actions, once a turn each):
 

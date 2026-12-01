@@ -14,12 +14,13 @@ from app.actions import (
     CLAIM_CARD,
     CLEAR_ORDERS,
     MIN_DRUNK_TO_REFRESH,
+    RESERVE_ORDER,
     MIN_DRUNK_TO_SWIPE,
     SWIPE_ABILITIES,
     _SPIRITS,
     card_payment,
 )
-from app.card import ABILITY_ROW, FREE_ACTION_TYPES, KARAOKE_ROW, ORDERS_ROW
+from app.card import ABILITY_ROW, FREE_ACTION_TYPES, KARAOKE_ROW, ORDERS_ROW, Card
 from app.cocktails import drink_points, is_cocktail, is_on_the_rocks, matches_order
 
 _SPIRIT_MAP: dict[str, Ingredient] = {
@@ -58,10 +59,18 @@ def _order_served(
     declared_specials: list[str],
     skip: set[str] = frozenset(),
 ):
-    """The order on the table this sale would serve, if any (first match)."""
+    """The order this sale would serve, if any: the player's own reserved
+    order first, then the first match on the table."""
+    cup = ps.cups[cup_idx]
+    reserved = ps.reserved_order
+    if (
+        reserved is not None
+        and reserved.get("id") not in skip
+        and matches_order(reserved, cup.ingredients, declared_specials)
+    ):
+        return Card.from_dict(reserved)
     if gs is None:
         return None
-    cup = ps.cups[cup_idx]
     for row in gs.card_rows:
         if row.position != ORDERS_ROW:
             continue
@@ -181,6 +190,8 @@ def get_valid_actions(gs: GameState, player_id: UUID) -> list[Action]:
             swiped=SWIPE_ABILITIES in used,
             cleared=CLEAR_ORDERS in used,
         )
+        if RESERVE_ORDER not in used:
+            _add_reserve_order(gs, ps, result)
 
     used_free = set(gs.free_actions_used_this_turn or [])
 
@@ -545,6 +556,26 @@ def _add_claim_card(gs: GameState, ps: PlayerState, result: list[Action]):
                                     description=f"Claim cup doubler '{card.name}' with {spirit_name} on cup {cup_idx}",
                                 )
                             )
+
+
+def _add_reserve_order(gs: GameState, ps: PlayerState, result: list[Action]):
+    """Reserving an order: a free action once a turn, while the player holds
+    no reserved order."""
+    if ps.reserved_order is not None:
+        return
+    for row in gs.card_rows:
+        if row.position != ORDERS_ROW:
+            continue
+        for card in row.cards:
+            if card.card_type == "order":
+                result.append(
+                    Action(
+                        action_type="reserve_order",
+                        params={"card_id": card.id},
+                        is_free=True,
+                        description=f"Reserve the {card.name} order",
+                    )
+                )
 
 
 def _add_refresh_card_row(

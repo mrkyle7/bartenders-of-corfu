@@ -1351,3 +1351,135 @@ def test_bots_see_ice_claims_and_rocks_sales():
     gs.main_action_taken_this_turn = False
     sells = [a for a in get_valid_actions(gs, pid) if a.action_type == "sell_cup"]
     assert [a.params["points"] for a in sells] == [3]
+
+
+# ─── Reserving an order ──────────────────────────────────────────────────────
+
+
+def _rum_cola() -> Card:
+    return _order("Rum and Cola", "simple", 2, spirit_type="RUM", mixer_type="COLA")
+
+
+def _with_orders(gs: GameState, *cards: Card) -> None:
+    _row(gs, 2).cards = list(cards)
+
+
+def test_reserving_takes_an_order_off_the_row_as_a_free_action():
+    gs = _game()
+    pid, _ = _me(gs)
+    _with_orders(gs, _rum_cola())
+    deck_before = len(gs.order_deck)
+    new, payload = actions.reserve_order(gs, pid, "o-Rum and Cola")
+    me = new.player_states[pid]
+    assert me.reserved_order["name"] == "Rum and Cola"
+    orders = _row(new, 2).cards
+    assert "o-Rum and Cola" not in [c.id for c in orders]
+    # A new order is dealt into the gap
+    assert len(orders) == 1 and len(new.order_deck) == deck_before - 1
+    assert payload["cards_dealt"] == [orders[0].name]
+    assert payload["is_free_action"] is True
+    assert not new.main_action_taken_this_turn
+    assert new.player_turn == pid
+
+
+def test_only_one_reserved_order_until_it_is_served():
+    gs = _game()
+    pid, ps = _me(gs)
+    ps.reserved_order = _rum_cola().to_dict()
+    with pytest.raises(GameException) as exc:
+        actions.reserve_order(gs, pid, _row(gs, 2).cards[0].id)
+    assert exc.value.status_code == 409
+    from playtesting.valid_actions import get_valid_actions
+
+    assert not any(a.action_type == "reserve_order" for a in get_valid_actions(gs, pid))
+
+
+def test_reserving_is_once_a_turn():
+    gs = _game()
+    pid, _ = _me(gs)
+    _with_orders(
+        gs,
+        _rum_cola(),
+        _order("Gin and Tonic", "simple", 2, spirit_type="GIN", mixer_type="TONIC"),
+    )
+    gs, _ = actions.reserve_order(gs, pid, "o-Rum and Cola")
+    gs.player_states[pid].reserved_order = None  # as if served straight away
+    with pytest.raises(GameException) as exc:
+        actions.reserve_order(gs, pid, "o-Gin and Tonic")
+    assert "this turn" in str(exc.value)
+
+
+def test_selling_a_match_serves_your_reserved_order_first():
+    gs = _game()
+    pid, ps = _me(gs)
+    table = _order("Rum and Cola ", "simple", 2, spirit_type="RUM", mixer_type="COLA")
+    _with_orders(gs, table)
+    ps.reserved_order = _rum_cola().to_dict()
+    ps.cups[0] = Cup(ingredients=[Ingredient.RUM, Ingredient.COLA])
+    new, payload = sell_cup(gs, pid, 0, [])
+    assert payload["points_earned"] == 1 + 2
+    assert payload["orders"] == [{"name": "Rum and Cola", "bonus": 2, "reserved": True}]
+    me = new.player_states[pid]
+    assert me.reserved_order is None
+    assert any(d["id"] == "o-Rum and Cola" for d in new.order_discard)
+    # The table order is still there for anyone
+    assert table.id in [c.id for c in _row(new, 2).cards]
+
+
+def test_nobody_else_can_serve_your_reserved_order():
+    gs = _game()
+    pid, _ = _me(gs)
+    other = next(p for p in gs.turn_order if p != pid)
+    gs.player_states[other].reserved_order = _rum_cola().to_dict()
+    _with_orders(gs)
+    gs.player_states[pid].cups[0] = Cup(ingredients=[Ingredient.RUM, Ingredient.COLA])
+    new, payload = sell_cup(gs, pid, 0, [])
+    assert payload["points_earned"] == 1
+    assert "orders" not in payload
+    assert new.player_states[other].reserved_order["name"] == "Rum and Cola"
+
+
+def test_clearing_the_orders_leaves_reserved_orders_alone():
+    gs = _game()
+    pid, ps = _me(gs)
+    ps.reserved_order = _rum_cola().to_dict()
+    ps.drunk_level = 2
+    new, _ = refresh_card_row(gs, pid, 2)
+    assert new.player_states[pid].reserved_order["name"] == "Rum and Cola"
+
+
+def test_a_reserved_order_is_discarded_when_its_player_is_out():
+    gs = _game()
+    pid, ps = _me(gs)
+    ps.reserved_order = _rum_cola().to_dict()
+    new, _ = actions.quit_game(gs, pid)
+    assert new.player_states[pid].reserved_order is None
+    assert any(d["id"] == "o-Rum and Cola" for d in new.order_discard)
+
+
+def test_a_reserved_order_survives_saving_and_loading():
+    gs = _game()
+    pid, ps = _me(gs)
+    ps.reserved_order = _rum_cola().to_dict()
+    again = GameState.from_dict(gs.to_dict())
+    assert again.player_states[pid].reserved_order == ps.reserved_order
+
+
+def test_bots_can_reserve_and_count_the_reserved_bonus():
+    from playtesting.valid_actions import get_valid_actions
+
+    gs = _game()
+    pid, ps = _me(gs)
+    _with_orders(gs, _rum_cola())
+    reserves = [
+        a for a in get_valid_actions(gs, pid) if a.action_type == "reserve_order"
+    ]
+    assert [a.params["card_id"] for a in reserves] == ["o-Rum and Cola"]
+    assert all(a.is_free for a in reserves)
+    gs, _ = actions.reserve_order(gs, pid, "o-Rum and Cola")
+    _with_orders(gs)
+    gs.player_states[pid].cups[0] = Cup(ingredients=[Ingredient.RUM, Ingredient.COLA])
+    sells = [a for a in get_valid_actions(gs, pid) if a.action_type == "sell_cup"]
+    assert [(a.params["points"], a.params.get("order")) for a in sells] == [
+        (3, "Rum and Cola")
+    ]

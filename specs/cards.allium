@@ -5,6 +5,7 @@
 -- This file extends game.allium. It supersedes the following rules from that file:
 --   ClaimCard          — free action; point rewards per card type; uses ReplaceCardSlot
 --   RefreshCardRow     — clearing the orders row / swiping the ability row
+--   ReserveOrder       — keeping an order for yourself alone to serve
 --   ReplaceCard        — superseded by ReplaceCardSlot (top of the row's deck)
 --   ApplyDrunkModifier — Refresher cards modify drunk calculation
 --   SellCup            — CupDoubler, Specialist and order bonuses modify points
@@ -225,10 +226,13 @@ rule SellCup {
         -- Specialist bonus: +specialist_sell_bonus per spirit type in the cup that
         -- the player holds a SpecialistCard for. Cocktails are exempt.
         let specialist_bonus = matching_specialists * config.specialist_sell_bonus when not is_cocktail, else 0
-        -- Order bonus: the first order in the orders row this drink matches is
-        -- served. Its bonus is added flat (never doubled). The order goes on the
-        -- order discard pile and ReplaceCardSlot refills the row.
-        let order = first OrderCard in orders row matching (cup, declared_specials)
+        -- Order bonus: the player's reserved order if this drink matches it,
+        -- otherwise the first order in the orders row it matches, is served.
+        -- Its bonus is added flat (never doubled). The order goes on the order
+        -- discard pile; a reserved one clears player.reserved_order, a table
+        -- one is replaced by ReplaceCardSlot.
+        let order = player.reserved_order when it matches (cup, declared_specials),
+                    else first OrderCard in orders row matching (cup, declared_specials)
         let order_bonus = order.bonus when order exists, else 0
         ensures: player.points = player.points + doubled_points + specialist_bonus + order_bonus
         ensures: player.special_ingredients = player.special_ingredients - declared_specials
@@ -348,6 +352,28 @@ rule RefreshCardRow {
         ensures: free_actions_used_this_turn = free_actions_used_this_turn + ["refresh_ability_row"]
 }
 
+-- ─── Reserving an order ───────────────────────────────────────────────────────
+
+amendment game/PlayerState {
+    reserved_order: OrderCard?               -- kept by the player alone to serve
+}
+
+rule ReserveOrder {
+    when: ReserveOrder(player, card)
+    requires: player.status = active
+    requires: it is player's turn
+    requires: no TakeIngredients batch is in progress
+    requires: card in row 2
+    requires: player.reserved_order is empty     -- one at a time, until served
+    requires: "reserve_order" not in free_actions_used_this_turn
+    ensures: card removed from row 2
+    ensures: player.reserved_order = card
+    ensures: ReplaceCardSlot(board, row 2)
+    ensures: free_actions_used_this_turn = free_actions_used_this_turn + ["reserve_order"]
+    -- Only this player can serve it (SellCup). RefreshCardRow leaves it alone.
+    -- If the player is eliminated it goes on the order discard pile.
+}
+
 -- ─── Drunk calculation (amended) ─────────────────────────────────────────────
 -- Supersedes game/ApplyDrunkModifier.
 -- Refresher cards make their mixer type contribute -1 to drunk_level on every
@@ -378,6 +404,7 @@ rule ApplyDrunkModifier {
 --   claim_card           — always available (ClaimCard)
 --   refresh_orders_row   — always available at drunk 2+ (clearing row 2)
 --   refresh_ability_row  — always available at drunk 3+ (swiping row 3)
+--   reserve_order        — always available while holding no reserved order
 --   take_ingredients / sell_cup / go_for_a_wee — granted by FreeActionCards
 -- DrinkStoredSpirit and UseStoredSpirit are free and unlimited.
 
@@ -397,7 +424,9 @@ rule FreeActionTurnLogic {
     -- unused free action could be used right now. claim_card counts only while
     -- the player can afford a card in row 1 or row 3; refresh_orders_row only
     -- at drunk 2+ with orders to clear; refresh_ability_row only at drunk 3+
-    -- with ability cards to swipe. Card-granted free actions count
+    -- with ability cards to swipe; reserve_order never holds the turn open
+    -- (it can be done before the main action, or after it while another free
+    -- action keeps the turn going). Card-granted free actions count
     -- while unused.
     requires: true  -- applied inline in each action handler
 }
@@ -448,6 +477,7 @@ guarantee: multiple specialist cards stack: a cup with 2 matching spirit types a
 guarantee: claiming a card is always a free action, at most once per turn
 guarantee: swiping the ability row is a free action at most once per turn
 guarantee: clearing the orders row is a free action at most once per turn
+guarantee: a player holds at most one reserved order, and only they can serve it
 guarantee: a partial TakeIngredients batch blocks ClaimCard and RefreshCardRow until the take is finished
 guarantee: a free action only holds the turn open while it could be used
 guarantee: FreeActionCard free_action_type is visible to all players on the claimed card

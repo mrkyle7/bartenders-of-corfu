@@ -208,6 +208,9 @@ def _advance_turn(gs: GameState) -> GameState:
 CLAIM_CARD = "claim_card"
 CLEAR_ORDERS = "refresh_orders_row"
 SWIPE_ABILITIES = "refresh_ability_row"
+# Reserving an order: take one off the orders row to keep for yourself. One
+# reserved order at a time, until it is served.
+RESERVE_ORDER = "reserve_order"
 
 
 def _usable_now(gs: GameState, ps: "PlayerState", action_type: str) -> bool:
@@ -234,6 +237,14 @@ def _usable_now(gs: GameState, ps: "PlayerState", action_type: str) -> bool:
             and bool(row.cards)
         )
     return True
+
+
+def _reservable_orders(gs: GameState) -> list[Card]:
+    """The orders on the table that can be reserved."""
+    row = _row(gs, ORDERS_ROW)
+    if row is None:
+        return []
+    return [c for c in row.cards if c.card_type == "order"]
 
 
 # What a free-action card makes free: taking ingredients (Greedy Bartender),
@@ -292,10 +303,11 @@ def _available_free_actions(
     """The free action types the player may still use this turn.
 
     Each is once a turn: those granted by the player's free-action cards,
-    plus claiming a card, clearing the orders row and swiping the ability
-    row, which everyone has.
+    plus claiming a card, clearing the orders row, swiping the ability row
+    and reserving an order, which everyone has.
     With ``usable_only`` the everyone-has ones count only when they could be
-    done right now, so they don't hold the turn open for nothing.
+    done right now, so they don't hold the turn open for nothing (reserving
+    an order never counts).
     """
     actions = set()
     for card_dict in ps.cards:
@@ -304,12 +316,18 @@ def _available_free_actions(
             action_type = FREE_ACTION_TYPES.get(spirit) if spirit else None
             if action_type and action_type not in used:
                 actions.add(action_type)
-    for action_type in (CLAIM_CARD, CLEAR_ORDERS, SWIPE_ABILITIES):
+    for action_type in (CLAIM_CARD, CLEAR_ORDERS, SWIPE_ABILITIES, RESERVE_ORDER):
         if action_type in used:
             continue
         if usable_only and not _usable_now(gs, ps, action_type):
             continue
         actions.add(action_type)
+    if usable_only:
+        # Reserving an order never holds the turn open on its own: there's
+        # nearly always an order to reserve, so it would stop every turn
+        # ending by itself. Reserve before the main action, or after it while
+        # another free action keeps the turn going.
+        actions.discard(RESERVE_ORDER)
     return actions
 
 
@@ -437,6 +455,11 @@ def _return_player_ingredients_to_bag(gs: GameState, ps: PlayerState) -> None:
 
     # Specials on the mat go back to the supply for others to take
     ps.special_ingredients = []
+
+    # A reserved order nobody can serve now goes on the orders discard pile
+    if ps.reserved_order is not None:
+        gs.order_discard.append(ps.reserved_order)
+        ps.reserved_order = None
 
 
 def _check_elimination(gs: GameState, player_id: UUID):
@@ -1063,17 +1086,28 @@ def _sell_one_cup(
         matching = specialist_spirit_types & cup_spirit_types
         pts += len(matching) * 2
 
-    # A matching order on the table pays its bonus to whoever serves it first
+    # The player's own reserved order is served first; otherwise a matching
+    # order on the table pays its bonus to whoever serves it first
     served = None
+    reserved = False
+    if ps.reserved_order is not None and matches_order(
+        ps.reserved_order, cup.ingredients, declared_specials
+    ):
+        served = Card.from_dict(ps.reserved_order)
+        reserved = True
     orders = _row(gs, ORDERS_ROW)
-    if orders is not None:
+    if served is None and orders is not None:
         for card in orders.cards:
             if card.card_type == "order" and matches_order(
                 card.to_dict(), cup.ingredients, declared_specials
             ):
                 served = card
                 break
-    if served is not None:
+    if reserved:
+        pts += served.bonus
+        gs.order_discard.append(ps.reserved_order)
+        ps.reserved_order = None
+    elif served is not None:
         pts += served.bonus
         _discard(gs, orders, [served])
         orders.cards.remove(served)
@@ -1098,6 +1132,8 @@ def _sell_one_cup(
         result["on_the_rocks"] = True
     if served is not None:
         result["order"] = {"name": served.name, "bonus": served.bonus}
+        if reserved:
+            result["order"]["reserved"] = True
     return result
 
 
@@ -1582,6 +1618,56 @@ def refresh_card_row(
         "is_free_action": is_free,
         # The fresh row now on display (for the move history)
         "cards_dealt": [c.name for c in target_row.cards],
+    }
+    return gs, payload
+
+
+def reserve_order(
+    gs: GameState,
+    player_id: UUID,
+    card_id: str,
+) -> tuple[GameState, dict]:
+    """ReserveOrder — a free action, once a turn, before or after the main action.
+
+    Takes an order off the orders row for the player alone to serve; the row
+    is refilled from the order deck. A player holds one reserved order at a
+    time and can reserve another only once it has been served. Clearing the
+    orders row leaves reserved orders alone.
+    """
+    gs = _deep_copy_state(gs)
+    _require_turn(gs, player_id)
+    ps = gs.player_states[player_id]
+    _require_active(ps)
+    _require_no_take_in_progress(gs)
+
+    if RESERVE_ORDER in gs.free_actions_used_this_turn:
+        raise GameException(
+            "You've already reserved an order this turn", status_code=409
+        )
+    if ps.reserved_order is not None:
+        raise GameException(
+            "You already have a reserved order: serve it before reserving another",
+            status_code=409,
+        )
+    orders = _row(gs, ORDERS_ROW)
+    card = next((c for c in _reservable_orders(gs) if c.id == card_id), None)
+    if orders is None or card is None:
+        raise GameException("Order not found on the orders row", status_code=404)
+
+    orders.cards.remove(card)
+    ps.reserved_order = card.to_dict()
+    shown_before = {c.id for c in orders.cards}
+    _replace_card(gs, orders)
+    dealt = [c.name for c in orders.cards if c.id not in shown_before]
+
+    is_free = _finish_turn_action(gs, player_id, RESERVE_ORDER)
+    payload = {
+        "card_id": card.id,
+        "card_name": card.name,
+        "bonus": card.bonus,
+        "is_free_action": is_free,
+        # What turned up on the display to fill the gap (for the move history)
+        "cards_dealt": dealt,
     }
     return gs, payload
 

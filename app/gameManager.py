@@ -335,6 +335,14 @@ class GameManager:
         self._apply_action(game, player_id, "refresh_card_row", new_state, payload)
         return new_state, payload
 
+    def reserve_order(
+        self, game: Game, player_id: UUID, card_id: str
+    ) -> tuple[GameState, dict]:
+        self._require_started(game)
+        new_state, payload = actions.reserve_order(game.game_state, player_id, card_id)
+        self._apply_action(game, player_id, "reserve_order", new_state, payload)
+        return new_state, payload
+
     def end_turn(self, game: Game, player_id: UUID) -> tuple[GameState, dict]:
         """Player explicitly ends their turn, forfeiting unused free actions."""
         self._require_started(game)

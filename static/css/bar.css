@@ -532,6 +532,12 @@ button.tok { cursor: pointer; }
 .card-store .tok { margin-bottom: 0; }
 .card-store-empty { font-size: 0.7em; color: #5a4526; }
 /* The ice left on a claimed ice card: a cube per token, faded once used. */
+.card-reserved {
+    position: absolute; top: 0.4em; left: 50%; transform: translateX(-50%) rotate(-4deg);
+    padding: 0.1em 0.6em; border-radius: 0.25em;
+    background: var(--seat, #b5322a); color: #fff; font-weight: 700; font-size: 0.85em;
+    letter-spacing: 0.04em; text-transform: uppercase; box-shadow: 0 0.1em 0.3em rgba(0, 0, 0, 0.35);
+}
 .card-ice {
     display: flex; justify-content: center; gap: 0.4em;
     margin-top: 0.35em; padding: 0.3em; min-height: 2.4em; align-items: center;

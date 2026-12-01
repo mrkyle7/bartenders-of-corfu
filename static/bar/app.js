@@ -737,6 +737,15 @@ function claim(card) {
     ]);
 }
 
+function reserve(card) {
+    const option = actionsOf('reserve_order').find((a) => a.params.card_id === card.id);
+    if (!option) return;
+    ask(`Reserve the ${card.name} order? Only you can serve it, for +${card.bonus}, and a new order is dealt in its place. You can't reserve another until you've served it. This is free, once a turn.`, [
+        { label: 'Reserve it', onclick: () => act(() => api.reserveOrder(gameId, card.id), { after: (r) => { if (r) toast(`The ${card.name} order is yours to serve.`); } }), kind: 'go' },
+        { label: 'Leave it', onclick: () => { ui.prompt = null; render({ force: true }); } },
+    ]);
+}
+
 function clearRow(position) {
     const orders = position === 2;
     ask(orders
@@ -929,12 +938,13 @@ function actionStrip() {
     const clearRowOf = { refresh_orders_row: 2, refresh_ability_row: 3 };
     const tiles = [];
     for (const [type, label] of Object.entries(FREE_ACTIONS)) {
-        const always = type === 'claim_card' || type in clearRowOf;
+        const always = type === 'claim_card' || type === 'reserve_order' || type in clearRowOf;
         if ((!always && !cardFree.has(type)) || used.has(type)) continue;
         const row = clearRowOf[type];
         const usable = row
             ? actionsOf('refresh_card_row').some((a) => a.params.row_position === row)
-            : open.has(type) || (!mainDone && can(type));
+            : type === 'reserve_order' ? actionsOf('reserve_order').length > 0
+                : open.has(type) || (!mainDone && can(type));
         if (usable) tiles.push(h('li.act', { text: label }));
     }
     if (!tiles.length) return null;
@@ -992,7 +1002,7 @@ function cardFace(card, { claimable, owner, index, compact, pile } = {}) {
     const have = costHave(card, ps);
     const short = Math.max(0, cost.length - have);
     const label = isOrder
-        ? `Order: ${card.name}. ${cardText(card)}`
+        ? `${owner ? 'Reserved order' : 'Order'}: ${card.name}. ${cardText(card)}${owner ? ` Only ${owner === me.id ? 'you' : seatName(owner)} can serve it.` : ''}${claimable ? ' You can reserve it.' : ''}`
         : `${card.name}, ${kind.label} card, ${plural(kind.points, 'point')}. ${cardText(card)} Costs ${costCaption(card)} in your bladder${card.card_type === 'karaoke' ? ', and drunk 3 or more' : ''}.${ps && short ? ` You need ${short} more.` : ''}${claimable ? ' You can claim it.' : ''}`;
     const subject = isOrder ? null : cardSubject(card);
     const specials = isOrder ? orderRecipe(card).specials : [];
@@ -1000,7 +1010,7 @@ function cardFace(card, { claimable, owner, index, compact, pile } = {}) {
     const face = h(claimable ? 'button.card' : 'div.card', {
         cls: `kind-${card.card_type}${claimable ? ' is-claimable' : ''}${compact ? ' is-compact' : ''}`,
         type: claimable ? 'button' : undefined,
-        onclick: claimable ? () => claim(card) : undefined,
+        onclick: claimable ? () => (isOrder ? reserve(card) : claim(card)) : undefined,
         'aria-label': label,
         role: claimable ? undefined : 'group',
         'data-k': claimable ? `card-${card.id}` : undefined,
@@ -1040,6 +1050,9 @@ function cardFace(card, { claimable, owner, index, compact, pile } = {}) {
             }
         }
     }
+    if (isOrder && owner) {
+        face.append(h('span.card-reserved', { text: 'Reserved', 'aria-hidden': 'true' }));
+    }
     if (card.card_type === 'ice' && owner) {
         // The ice left on it: each sells one double on the rocks
         const left = card.ice_tokens ?? 0;
@@ -1057,7 +1070,7 @@ function cardBack(count, label, word = 'Bartenders of Corfu', pile) {
 
 function renderMarket() {
     const state = gs();
-    const claimable = new Set(actionsOf('claim_card').map((a) => a.params.card_id));
+    const claimable = new Set([...actionsOf('claim_card'), ...actionsOf('reserve_order')].map((a) => a.params.card_id));
     const clearable = new Set(actionsOf('refresh_card_row').map((a) => a.params.row_position));
     const rowOf = (position) => state.card_rows.find((r) => r.position === position) ?? { cards: [] };
     // New cards in a row are dealt from its pile (the karaoke stage has none)
@@ -1083,7 +1096,7 @@ function renderMarket() {
             tag('Karaoke stage', 'Sing at drunk 3+ with 2 of the song’s spirit. Three songs wins.'),
             h('div.row-cards', {}, cells(1, 3))) : null,
         h('div.card-row', { 'aria-label': 'Orders', role: 'group' },
-            tag('Orders', 'Sell what they want for the bonus. Clear at drunk 2+ (free).', 2, 'Clear (free)'),
+            tag('Orders', 'Sell what they want for the bonus. Tap one to reserve it for yourself (free). Clear at drunk 2+ (free).', 2, 'Clear (free)'),
             h('div.row-cards', {}, cells(2, 3)),
             cardBack(state.order_deck_size ?? 0, `Order deck, ${plural(state.order_deck_size ?? 0, 'order')}`, 'Orders', 'orders')),
         h('div.card-row.is-abilities', { 'aria-label': 'Ability and karaoke cards', role: 'group', cls: stage ? '' : 'is-five' },
@@ -1555,9 +1568,10 @@ function mat(pid) {
             drunkTrack(pid),
             oldSpecials() ? matSpecials(pid, { interactive }) : null)),
     h('div.mat-cards', { role: 'group', 'aria-label': isMe ? 'Your cards' : `${seatName(pid)}'s cards` },
+        ps.reserved_order ? cardFace(ps.reserved_order, { owner: pid, compact: !isMe }) : null,
         ps.cards.length
             ? ps.cards.map((c, i) => cardFace(c, { owner: pid, index: i, compact: !isMe }))
-            : h('span.zone-empty', { text: 'No cards claimed yet' })));
+            : ps.reserved_order ? null : h('span.zone-empty', { text: 'No cards claimed yet' })));
 }
 
 // ─── Menu and log ───────────────────────────────────────────────────────────

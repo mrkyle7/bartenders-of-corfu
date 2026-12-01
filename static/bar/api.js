@@ -65,6 +65,7 @@ export const api = {
     useStoredSpirit: (id, cardIndex, cupIndex) => post(`/v1/games/${id}/actions/use-stored-spirit`, { store_card_index: cardIndex, cup_index: cupIndex }),
     rerollSpecials: (id, chosen) => post(`/v1/games/${id}/actions/reroll-specials`, { chosen_specials: chosen }),
     refreshCardRow: (id, row) => post(`/v1/games/${id}/actions/refresh-card-row`, { row_position: row }),
+    reserveOrder: (id, cardId) => post(`/v1/games/${id}/actions/reserve-order`, { card_id: cardId }),
     endTurn: (id) => post(`/v1/games/${id}/actions/end-turn`),
     quit: (id) => post(`/v1/games/${id}/actions/quit`),
     cancel: (id) => post(`/v1/games/${id}/cancel`),
