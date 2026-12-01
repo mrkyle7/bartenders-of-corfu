@@ -64,6 +64,8 @@ MIN_DRUNK_TO_SWIPE = 3
 # Karaoke: sing when you're drunk enough, with 2 of the song's spirit drunk
 MIN_DRUNK_TO_SING = 3
 KARAOKE_SPIRITS = 2
+# An ice card costs two of any one spirit
+ICE_SPIRITS = 2
 
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -177,8 +179,6 @@ def _advance_turn(gs: GameState) -> GameState:
     # Draws replayed after an undo only last the turn: the refill below and
     # the next player's draws are random again.
     gs.bag_redraws = []
-    for p in gs.player_states.values():
-        p.drank_double_this_turn = False
 
     if not gs.turn_order:
         return gs
@@ -643,11 +643,8 @@ def card_payment(
 
     The cost is only checked: claiming leaves it in the bladder. A karaoke
     song also needs drunk 3+. ``pay_with`` picks what meets the cost where
-    there's a choice: the spirit for a cup doubler (any spirit with three
-    will do without it). Specials never meet a card's cost.
-
-    An ice card costs nothing from the bladder: it can be claimed the turn
-    the player drinks a straight double (DrinkCup), so it pays [].
+    there's a choice: the spirit for a cup doubler or an ice card (any
+    spirit with enough will do without it). Specials never meet a card's cost.
     """
     counts: dict[str, int] = {}
     for i in ps.bladder:
@@ -671,16 +668,16 @@ def card_payment(
         return take(card.mixer_type, 2)
     if ct == "specialist":
         return take(card.spirit_type, 2)
-    if ct == "cup_doubler":
+    if ct in ("cup_doubler", "ice"):
+        # Any one spirit: three for a cup doubler, two for an ice card
+        n = 3 if ct == "cup_doubler" else ICE_SPIRITS
         if pay_with:
-            return take(pay_with.upper(), 3)
+            return take(pay_with.upper(), n)
         for s in _SPIRITS:
-            paid = take(s.name, 3)
+            paid = take(s.name, n)
             if paid:
                 return paid
         return None
-    if ct == "ice":
-        return [] if ps.drank_double_this_turn else None
     return None
 
 
@@ -1192,9 +1189,6 @@ def drink_cup(
         raise GameException("Cup is empty", status_code=400)
 
     drunk_ingredients = list(cup.ingredients)
-    if is_on_the_rocks(drunk_ingredients, []):
-        # A straight double drunk: an Ice card can be claimed this turn
-        ps.drank_double_this_turn = True
     for ingredient in drunk_ingredients:
         _drink_ingredient(gs, player_id, ingredient)
     # Drunk cup ingredients go to the bladder (not the bag) — handled by _drink_ingredient.
@@ -1315,12 +1309,6 @@ def claim_card(
         "ice",
     ):
         raise GameException(f"Unknown card type: {card_type}", status_code=500)
-    if card_type == "ice" and not ps.drank_double_this_turn:
-        raise GameException(
-            "Drink a straight double (two of one spirit, not tequila, nothing "
-            "else) this turn to claim an Ice card",
-            status_code=400,
-        )
     needs_spirit = ("karaoke", "store", "specialist", "free_action")
     if card_type in needs_spirit and target_card.spirit_type is None:
         raise GameException("Card has no spirit type", status_code=500)

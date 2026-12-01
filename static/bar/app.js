@@ -691,10 +691,9 @@ function drinkCup(cupIndex) {
     const run = () => act(() => api.drinkCup(gameId, cupIndex));
     const overflow = ps.bladder.length + contents.length > ps.bladder_capacity;
     const hospital = drunkAfter(contents) > MAX_DRUNK;
-    const iceAfter = isOnTheRocks(contents) && gs().card_rows.some((r) => r.cards.some((c) => c.card_type === 'ice'));
     ask(overflow ? `Drinking glass ${cupIndex + 1} overflows your bladder and puts you out.`
         : hospital ? `Drinking glass ${cupIndex + 1} puts you in hospital and out of the game.`
-            : `Drink everything in glass ${cupIndex + 1}? That's your action for the turn.${iceAfter ? ' Then you can claim an Ice card.' : ''}`, [
+            : `Drink everything in glass ${cupIndex + 1}? That's your action for the turn.`, [
         { label: 'Drink it', onclick: run, kind: overflow || hospital ? 'danger' : 'go' },
         { label: 'Keep it', onclick: () => { ui.prompt = null; render({ force: true }); } },
     ]);
@@ -955,9 +954,7 @@ function bladderCounts(ps) {
 function costHave(card, ps) {
     if (!ps) return Infinity;
     const have = bladderCounts(ps);
-    if (card.card_type === 'cup_doubler') return Math.max(0, ...SPIRITS.map((s) => have[s] ?? 0));
-    // Ice: claimable the turn you drink a straight double
-    if (card.card_type === 'ice') return ps.drank_double_this_turn ? cardCost(card).length : 0;
+    if (card.card_type === 'cup_doubler' || card.card_type === 'ice') return Math.max(0, ...SPIRITS.map((s) => have[s] ?? 0));
     return have[cardCost(card)[0]] ?? 0;
 }
 
@@ -965,7 +962,7 @@ function costCaption(card) {
     const cost = cardCost(card);
     if (card.card_type === 'order') return 'Wanted';
     if (card.card_type === 'cup_doubler') return '3 of one spirit';
-    if (card.card_type === 'ice') return 'Drink a double';
+    if (card.card_type === 'ice') return '2 of one spirit';
     return `${cost.length} ${ING[cost[0]]?.label.replace(' water', '') ?? ''}`;
 }
 
@@ -996,7 +993,7 @@ function cardFace(card, { claimable, owner, index, compact, pile } = {}) {
     const short = Math.max(0, cost.length - have);
     const label = isOrder
         ? `Order: ${card.name}. ${cardText(card)}`
-        : `${card.name}, ${kind.label} card, ${plural(kind.points, 'point')}. ${cardText(card)} ${card.card_type === 'ice' ? 'A straight double is two of one spirit (not tequila) and nothing else.' : `Costs ${costCaption(card)} in your bladder${card.card_type === 'karaoke' ? ', and drunk 3 or more' : ''}.${ps && short ? ` You need ${short} more.` : ''}`}${claimable ? ' You can claim it.' : ''}`;
+        : `${card.name}, ${kind.label} card, ${plural(kind.points, 'point')}. ${cardText(card)} Costs ${costCaption(card)} in your bladder${card.card_type === 'karaoke' ? ', and drunk 3 or more' : ''}.${ps && short ? ` You need ${short} more.` : ''}${claimable ? ' You can claim it.' : ''}`;
     const subject = isOrder ? null : cardSubject(card);
     const specials = isOrder ? orderRecipe(card).specials : [];
 
@@ -1297,10 +1294,8 @@ function glass(pid, cupIndex, { interactive }) {
             }, h('strong', { text: `Sell${isOnTheRocks(cup.ingredients, specials) ? ' on the rocks' : ''} for ${a.params.points}${freeNote('sell_cup')}` }), h('span', { text: `${name}${order}` })));
         }
         if (actionsOf('drink_cup').some((a) => a.params.cup_index === cupIndex)) {
-            // A straight double drunk lets you claim an Ice card this turn
-            const iceOut = isOnTheRocks(cup.ingredients) && gs().card_rows.some((r) => r.cards.some((c) => c.card_type === 'ice'));
             buttons.push(h('button.btn.tiny', {
-                type: 'button', onclick: () => drinkCup(cupIndex), text: iceOut ? 'Drink it, then claim Ice' : 'Drink it', 'data-k': `drinkcup-${cupIndex}`,
+                type: 'button', onclick: () => drinkCup(cupIndex), text: 'Drink it', 'data-k': `drinkcup-${cupIndex}`,
             }));
         }
     }

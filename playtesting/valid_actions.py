@@ -516,7 +516,7 @@ def _add_claim_card(gs: GameState, ps: PlayerState, result: list[Action]):
                     )
 
             elif ct == "ice":
-                # Claimable the turn a straight double was drunk
+                # 2 of any one spirit in the bladder (not the store)
                 if card_payment(ps, card) is not None:
                     result.append(
                         Action(

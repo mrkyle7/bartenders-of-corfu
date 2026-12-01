@@ -1180,70 +1180,55 @@ def _holding_ice(ps, tokens: int = 2) -> None:
     )
 
 
-def _drink(gs: GameState, *glass: Ingredient) -> GameState:
-    """The player drinks a glass holding `glass` with the DrinkCup action."""
-    pid, ps = _me(gs)
-    ps.cups[0] = Cup(ingredients=list(glass))
-    gs, _ = actions.drink_cup(gs, pid, 0)
-    return gs
-
-
-def test_drinking_a_straight_double_lets_you_claim_an_ice_card_that_turn():
+def test_two_of_one_spirit_in_the_bladder_claims_an_ice_card():
     gs = _game()
     pid, ps = _me(gs)
     _ice(gs)
-    _row(gs, 2).cards = []  # drunk 2 could clear orders, holding the turn open
-    with pytest.raises(GameException):
-        claim_card(gs, pid, "ice-1")  # nothing drunk yet
-    gs = _drink(gs, Ingredient.GIN, Ingredient.GIN)
-    # The claim is still to come, so the turn waits for it
-    assert gs.player_turn == pid
+    ps.bladder = [Ingredient.GIN, Ingredient.GIN, Ingredient.TONIC]
     new, payload = claim_card(gs, pid, "ice-1")
     me = new.player_states[pid]
-    assert payload["cost"] == []
+    assert payload["cost"] == ["GIN", "GIN"]
     (held,) = me.cards
     assert held["card_type"] == "ice" and held["ice_tokens"] == 2
     assert me.points == 1
-    assert new.player_turn != pid
-    assert not me.drank_double_this_turn  # used up with the turn
+    # The cost is only checked: the bladder keeps it
+    assert me.bladder == [Ingredient.GIN, Ingredient.GIN, Ingredient.TONIC]
 
 
 @pytest.mark.parametrize(
-    "glass",
+    "bladder",
     [
-        [Ingredient.TEQUILA, Ingredient.TEQUILA],  # tequila never goes on ice
-        [Ingredient.GIN, Ingredient.GIN, Ingredient.TONIC],  # not straight
-        [Ingredient.GIN, Ingredient.RUM],  # not a double of one spirit
-        [Ingredient.GIN],  # a single
+        [],
+        [Ingredient.GIN],  # only one
+        [Ingredient.GIN, Ingredient.RUM],  # two spirits, but not the same
+        [Ingredient.TONIC, Ingredient.TONIC],  # mixers don't count
     ],
 )
-def test_only_a_straight_double_of_a_spirit_but_tequila_counts(glass):
-    gs = _game()
-    pid, _ = _me(gs)
-    _ice(gs)
-    _row(gs, 2).cards = []
-    gs = _drink(gs, *glass)
-    assert not gs.player_states[pid].drank_double_this_turn
-
-
-def test_a_double_in_the_bladder_is_not_enough():
+def test_an_ice_card_needs_two_of_the_same_spirit(bladder):
     gs = _game()
     pid, ps = _me(gs)
     _ice(gs)
-    ps.bladder = [Ingredient.GIN] * 2
-    with pytest.raises(GameException) as exc:
+    ps.bladder = list(bladder)
+    with pytest.raises(GameException):
         claim_card(gs, pid, "ice-1")
-    assert "double" in str(exc.value)
 
 
-def test_the_chance_to_claim_ice_ends_with_the_turn():
+def test_any_spirit_pays_for_ice_and_the_player_may_pick_which():
     gs = _game()
     pid, ps = _me(gs)
-    _row(gs, 3).cards = []  # no ice out: nothing holds the turn open
+    _ice(gs)
+    ps.bladder = [Ingredient.TEQUILA] * 2 + [Ingredient.RUM] * 2
+    _, payload = claim_card(gs, pid, "ice-1", spirit_type="RUM")
+    assert payload["cost"] == ["RUM", "RUM"]
+
+
+def test_drinking_a_glass_no_longer_has_anything_to_do_with_ice():
+    gs = _game()
+    pid, ps = _me(gs)
     _row(gs, 2).cards = []
-    gs = _drink(gs, Ingredient.VODKA, Ingredient.VODKA)
-    assert gs.player_turn != pid
-    assert not gs.player_states[pid].drank_double_this_turn
+    ps.cups[0] = Cup(ingredients=[Ingredient.VODKA, Ingredient.VODKA])
+    new, _ = actions.drink_cup(gs, pid, 0)
+    assert "drank_double_this_turn" not in new.to_dict()["player_states"][str(pid)]
 
 
 def test_a_double_with_nothing_else_needs_ice():
@@ -1354,7 +1339,8 @@ def test_bots_see_ice_claims_and_rocks_sales():
     # No ice yet, so the double can't be sold, but it can be drunk
     assert not any(a.action_type == "sell_cup" for a in acts)
     assert any(a.action_type == "drink_cup" for a in acts)
-    gs = _drink(gs, Ingredient.GIN, Ingredient.GIN)
+    ps.bladder = [Ingredient.GIN, Ingredient.GIN]
+    ps.cups[0] = Cup()
     acts = get_valid_actions(gs, pid)
     assert any(
         a.action_type == "claim_card" and a.params["card_id"] == "ice-1" for a in acts
