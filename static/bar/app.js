@@ -691,10 +691,9 @@ function drinkCup(cupIndex) {
     const run = () => act(() => api.drinkCup(gameId, cupIndex));
     const overflow = ps.bladder.length + contents.length > ps.bladder_capacity;
     const hospital = drunkAfter(contents) > MAX_DRUNK;
-    const iceAfter = isOnTheRocks(contents) && gs().card_rows.some((r) => r.cards.some((c) => c.card_type === 'ice'));
     ask(overflow ? `Drinking glass ${cupIndex + 1} overflows your bladder and puts you out.`
         : hospital ? `Drinking glass ${cupIndex + 1} puts you in hospital and out of the game.`
-            : `Drink everything in glass ${cupIndex + 1}? That's your action for the turn.${iceAfter ? ' Then you can claim an Ice card.' : ''}`, [
+            : `Drink everything in glass ${cupIndex + 1}? That's your action for the turn.`, [
         { label: 'Drink it', onclick: run, kind: overflow || hospital ? 'danger' : 'go' },
         { label: 'Keep it', onclick: () => { ui.prompt = null; render({ force: true }); } },
     ]);
@@ -735,6 +734,15 @@ function claim(card) {
     ask(`Claim ${card.name} for ${plural(points, 'point')}?${extra}${free}`, [
         { label: 'Claim it', onclick: () => send(options[0].params), kind: 'go' },
         back,
+    ]);
+}
+
+function reserve(card) {
+    const option = actionsOf('reserve_order').find((a) => a.params.card_id === card.id);
+    if (!option) return;
+    ask(`Reserve the ${card.name} order? Only you can serve it, for +${card.bonus}, and a new order is dealt in its place. You can't reserve another until you've served it. This is free, once a turn.`, [
+        { label: 'Reserve it', onclick: () => act(() => api.reserveOrder(gameId, card.id), { after: (r) => { if (r) toast(`The ${card.name} order is yours to serve.`); } }), kind: 'go' },
+        { label: 'Leave it', onclick: () => { ui.prompt = null; render({ force: true }); } },
     ]);
 }
 
@@ -930,12 +938,13 @@ function actionStrip() {
     const clearRowOf = { refresh_orders_row: 2, refresh_ability_row: 3 };
     const tiles = [];
     for (const [type, label] of Object.entries(FREE_ACTIONS)) {
-        const always = type === 'claim_card' || type in clearRowOf;
+        const always = type === 'claim_card' || type === 'reserve_order' || type in clearRowOf;
         if ((!always && !cardFree.has(type)) || used.has(type)) continue;
         const row = clearRowOf[type];
         const usable = row
             ? actionsOf('refresh_card_row').some((a) => a.params.row_position === row)
-            : open.has(type) || (!mainDone && can(type));
+            : type === 'reserve_order' ? actionsOf('reserve_order').length > 0
+                : open.has(type) || (!mainDone && can(type));
         if (usable) tiles.push(h('li.act', { text: label }));
     }
     if (!tiles.length) return null;
@@ -955,9 +964,7 @@ function bladderCounts(ps) {
 function costHave(card, ps) {
     if (!ps) return Infinity;
     const have = bladderCounts(ps);
-    if (card.card_type === 'cup_doubler') return Math.max(0, ...SPIRITS.map((s) => have[s] ?? 0));
-    // Ice: claimable the turn you drink a straight double
-    if (card.card_type === 'ice') return ps.drank_double_this_turn ? cardCost(card).length : 0;
+    if (card.card_type === 'cup_doubler' || card.card_type === 'ice') return Math.max(0, ...SPIRITS.map((s) => have[s] ?? 0));
     return have[cardCost(card)[0]] ?? 0;
 }
 
@@ -965,7 +972,7 @@ function costCaption(card) {
     const cost = cardCost(card);
     if (card.card_type === 'order') return 'Wanted';
     if (card.card_type === 'cup_doubler') return '3 of one spirit';
-    if (card.card_type === 'ice') return 'Drink a double';
+    if (card.card_type === 'ice') return '2 of one spirit';
     return `${cost.length} ${ING[cost[0]]?.label.replace(' water', '') ?? ''}`;
 }
 
@@ -995,15 +1002,15 @@ function cardFace(card, { claimable, owner, index, compact, pile } = {}) {
     const have = costHave(card, ps);
     const short = Math.max(0, cost.length - have);
     const label = isOrder
-        ? `Order: ${card.name}. ${cardText(card)}`
-        : `${card.name}, ${kind.label} card, ${plural(kind.points, 'point')}. ${cardText(card)} ${card.card_type === 'ice' ? 'A straight double is two of one spirit (not tequila) and nothing else.' : `Costs ${costCaption(card)} in your bladder${card.card_type === 'karaoke' ? ', and drunk 3 or more' : ''}.${ps && short ? ` You need ${short} more.` : ''}`}${claimable ? ' You can claim it.' : ''}`;
+        ? `${owner ? 'Reserved order' : 'Order'}: ${card.name}. ${cardText(card)}${owner ? ` Only ${owner === me.id ? 'you' : seatName(owner)} can serve it.` : ''}${claimable ? ' You can reserve it.' : ''}`
+        : `${card.name}, ${kind.label} card, ${plural(kind.points, 'point')}. ${cardText(card)} Costs ${costCaption(card)} in your bladder${card.card_type === 'karaoke' ? ', and drunk 3 or more' : ''}.${ps && short ? ` You need ${short} more.` : ''}${claimable ? ' You can claim it.' : ''}`;
     const subject = isOrder ? null : cardSubject(card);
     const specials = isOrder ? orderRecipe(card).specials : [];
 
     const face = h(claimable ? 'button.card' : 'div.card', {
         cls: `kind-${card.card_type}${claimable ? ' is-claimable' : ''}${compact ? ' is-compact' : ''}`,
         type: claimable ? 'button' : undefined,
-        onclick: claimable ? () => claim(card) : undefined,
+        onclick: claimable ? () => (isOrder ? reserve(card) : claim(card)) : undefined,
         'aria-label': label,
         role: claimable ? undefined : 'group',
         'data-k': claimable ? `card-${card.id}` : undefined,
@@ -1060,7 +1067,7 @@ function cardBack(count, label, word = 'Bartenders of Corfu', pile) {
 
 function renderMarket() {
     const state = gs();
-    const claimable = new Set(actionsOf('claim_card').map((a) => a.params.card_id));
+    const claimable = new Set([...actionsOf('claim_card'), ...actionsOf('reserve_order')].map((a) => a.params.card_id));
     const clearable = new Set(actionsOf('refresh_card_row').map((a) => a.params.row_position));
     const rowOf = (position) => state.card_rows.find((r) => r.position === position) ?? { cards: [] };
     // New cards in a row are dealt from its pile (the karaoke stage has none)
@@ -1086,7 +1093,7 @@ function renderMarket() {
             tag('Karaoke stage', 'Sing at drunk 3+ with 2 of the song’s spirit. Three songs wins.'),
             h('div.row-cards', {}, cells(1, 3))) : null,
         h('div.card-row', { 'aria-label': 'Orders', role: 'group' },
-            tag('Orders', 'Sell what they want for the bonus. Clear at drunk 2+ (free).', 2, 'Clear (free)'),
+            tag('Orders', 'Sell what they want for the bonus. Tap one to reserve it for yourself (free). Clear at drunk 2+ (free).', 2, 'Clear (free)'),
             h('div.row-cards', {}, cells(2, 3)),
             cardBack(state.order_deck_size ?? 0, `Order deck, ${plural(state.order_deck_size ?? 0, 'order')}`, 'Orders', 'orders')),
         h('div.card-row.is-abilities', { 'aria-label': 'Ability and karaoke cards', role: 'group', cls: stage ? '' : 'is-five' },
@@ -1297,10 +1304,8 @@ function glass(pid, cupIndex, { interactive }) {
             }, h('strong', { text: `Sell${isOnTheRocks(cup.ingredients, specials) ? ' on the rocks' : ''} for ${a.params.points}${freeNote('sell_cup')}` }), h('span', { text: `${name}${order}` })));
         }
         if (actionsOf('drink_cup').some((a) => a.params.cup_index === cupIndex)) {
-            // A straight double drunk lets you claim an Ice card this turn
-            const iceOut = isOnTheRocks(cup.ingredients) && gs().card_rows.some((r) => r.cards.some((c) => c.card_type === 'ice'));
             buttons.push(h('button.btn.tiny', {
-                type: 'button', onclick: () => drinkCup(cupIndex), text: iceOut ? 'Drink it, then claim Ice' : 'Drink it', 'data-k': `drinkcup-${cupIndex}`,
+                type: 'button', onclick: () => drinkCup(cupIndex), text: 'Drink it', 'data-k': `drinkcup-${cupIndex}`,
             }));
         }
     }
@@ -1553,6 +1558,7 @@ function mat(pid) {
         h('div.bar-area', {},
             glass(pid, 0, { interactive }),
             glass(pid, 1, { interactive }),
+            reservedSlot(pid),
             taking ? mouth() : null,
             interactive ? sellBoth() : null),
         h('div.body-area', {},
@@ -1564,6 +1570,33 @@ function mat(pid) {
             ? ps.cards.map((c, i) => cardFace(c, { owner: pid, index: i, compact: !isMe }))
             : h('span.zone-empty', { text: 'No cards claimed yet' })));
 }
+
+// The reserved order stands on the bar beside the glasses that will fill it.
+// An empty spot is a dashed outline; on your turn it says how to fill it.
+function reservedSlot(pid) {
+    const order = gs().player_states[pid].reserved_order;
+    const isMe = pid === me.id;
+    const canReserve = isMe && actionsOf('reserve_order').length > 0;
+    return h('div.reserve-spot', { cls: order ? 'is-held' : '', 'data-loc': `reserve-${pid}` },
+        order
+            ? cardFace(order, { owner: pid, compact: !isMe })
+            : h('div.reserve-empty', {
+                role: 'img',
+                cls: canReserve ? 'is-open' : '',
+                'aria-label': isMe ? 'No order reserved' : `${seatName(pid)} has no order reserved`,
+            }, canReserve ? h('span', { text: 'Tap an order to keep it here' }) : null),
+        h('span.glass-label', { text: 'Reserved order' }));
+}
+
+// Stand each reserved order on the same line as the glass bottoms, so its
+// plaque lines up with theirs: the glasses' height comes from their artwork.
+function standReservedOrders() {
+    for (const bar of document.querySelectorAll('.bar-area')) {
+        const glass = bar.querySelector('.glass-spot .glass');
+        if (glass) bar.style.setProperty('--stand', `${glass.offsetHeight}px`);
+    }
+}
+window.addEventListener('resize', standReservedOrders);
 
 // ─── Menu and log ───────────────────────────────────────────────────────────
 
@@ -1939,11 +1972,11 @@ function chalkboard() {
     const all = moves.map((m, i) => ({ n: i + 1, text: describeMove(m, nameOf), mine: m.player_id === me.id })).reverse();
     const shown = ui.historyOpen ? all : all.slice(0, RECENT_MOVES);
     // The opening display sits at the very start, shown once the history reaches it
-    if (openingDisplay && (ui.historyOpen || all.length <= RECENT_MOVES)) shown.push({ n: 0, text: openingDisplay, mine: false });
+    if (openingDisplay && (ui.historyOpen || all.length <= RECENT_MOVES)) shown.push({ n: 0, text: openingDisplay, mine: false, opening: true });
     return h('section.chalk', { 'aria-label': 'What happened' },
         h('h2.chalk-title', { text: 'What happened' }),
         shown.length
-            ? h('ol.chalk-list', { reversed: true, start: all.length }, shown.map((m) => h('li', { cls: m.mine ? 'is-mine' : '', value: m.n, text: m.text })))
+            ? h('ol.chalk-list', { reversed: true, start: all.length }, shown.map((m) => h('li', { cls: m.opening ? 'is-opening' : m.mine ? 'is-mine' : '', value: m.opening ? undefined : m.n, text: m.text })))
             : h('p.chalk-empty', { text: 'Nothing yet. First round’s on the house.' }),
         all.length > RECENT_MOVES
             ? h('button.btn.tiny.chalk-more', {
@@ -2190,6 +2223,7 @@ function render({ force = false } = {}) {
         h('div.extras', {}, chalkboard()),
         housekeeping(),
     ].filter(Boolean));
+    standReservedOrders();
     renderSheet();
     renderOverview();
     ending();

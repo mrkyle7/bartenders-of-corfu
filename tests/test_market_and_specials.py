@@ -62,6 +62,19 @@ def _deal_songs(gs: GameState, *spirits: str) -> list[Card]:
     return wanted
 
 
+def _holding_a_reservation(ps) -> None:
+    """Give the player a reserved order, so reserving another can't hold
+    their turn open."""
+    ps.reserved_order = Card(
+        id="o-held",
+        card_type="order",
+        name="Mojito",
+        drink="cocktail",
+        cocktail="Mojito",
+        bonus=4,
+    ).to_dict()
+
+
 def _order(name: str, drink: str, bonus: int, **kw) -> Card:
     return Card(
         id=f"o-{name}", card_type="order", name=name, drink=drink, bonus=bonus, **kw
@@ -205,6 +218,7 @@ def test_turn_waits_while_a_claim_is_possible_then_ends_after_it():
 def test_turn_ends_straight_after_the_main_action_when_nothing_free_is_left():
     gs = _game()
     pid, ps = _me(gs)
+    _holding_a_reservation(ps)
     ps.bladder = [Ingredient.SODA]
     gs, _ = go_for_a_wee(gs, pid)
     assert gs.player_turn != pid
@@ -437,6 +451,7 @@ def test_the_display_is_not_refilled_while_the_taker_still_has_free_actions():
         Card(id="c-store", card_type="store", name="Rum Store", spirit_type="RUM")
     ]
     ps.bladder = [Ingredient.RUM]
+    _holding_a_reservation(ps)
     bag = len(gs.bag_contents)
 
     gs, payload = _take_three_from_the_display(gs)
@@ -1019,6 +1034,7 @@ def _entrepreneur(gs: GameState):
     )
     ps.cups[0] = Cup(ingredients=[Ingredient.VODKA, Ingredient.COLA])
     ps.bladder = [Ingredient.SODA]
+    _holding_a_reservation(ps)
     return pid, ps
 
 
@@ -1093,6 +1109,7 @@ def _with_card(spirit: str):
     ps.cups[1] = Cup(ingredients=[Ingredient.GIN, Ingredient.TONIC])
     ps.bladder = [Ingredient.SODA]
     _row(gs, 3).cards = []  # nothing to claim holding the turn open
+    _holding_a_reservation(ps)
     return gs, pid
 
 
@@ -1180,70 +1197,55 @@ def _holding_ice(ps, tokens: int = 2) -> None:
     )
 
 
-def _drink(gs: GameState, *glass: Ingredient) -> GameState:
-    """The player drinks a glass holding `glass` with the DrinkCup action."""
-    pid, ps = _me(gs)
-    ps.cups[0] = Cup(ingredients=list(glass))
-    gs, _ = actions.drink_cup(gs, pid, 0)
-    return gs
-
-
-def test_drinking_a_straight_double_lets_you_claim_an_ice_card_that_turn():
+def test_two_of_one_spirit_in_the_bladder_claims_an_ice_card():
     gs = _game()
     pid, ps = _me(gs)
     _ice(gs)
-    _row(gs, 2).cards = []  # drunk 2 could clear orders, holding the turn open
-    with pytest.raises(GameException):
-        claim_card(gs, pid, "ice-1")  # nothing drunk yet
-    gs = _drink(gs, Ingredient.GIN, Ingredient.GIN)
-    # The claim is still to come, so the turn waits for it
-    assert gs.player_turn == pid
+    ps.bladder = [Ingredient.GIN, Ingredient.GIN, Ingredient.TONIC]
     new, payload = claim_card(gs, pid, "ice-1")
     me = new.player_states[pid]
-    assert payload["cost"] == []
+    assert payload["cost"] == ["GIN", "GIN"]
     (held,) = me.cards
     assert held["card_type"] == "ice" and held["ice_tokens"] == 2
     assert me.points == 1
-    assert new.player_turn != pid
-    assert not me.drank_double_this_turn  # used up with the turn
+    # The cost is only checked: the bladder keeps it
+    assert me.bladder == [Ingredient.GIN, Ingredient.GIN, Ingredient.TONIC]
 
 
 @pytest.mark.parametrize(
-    "glass",
+    "bladder",
     [
-        [Ingredient.TEQUILA, Ingredient.TEQUILA],  # tequila never goes on ice
-        [Ingredient.GIN, Ingredient.GIN, Ingredient.TONIC],  # not straight
-        [Ingredient.GIN, Ingredient.RUM],  # not a double of one spirit
-        [Ingredient.GIN],  # a single
+        [],
+        [Ingredient.GIN],  # only one
+        [Ingredient.GIN, Ingredient.RUM],  # two spirits, but not the same
+        [Ingredient.TONIC, Ingredient.TONIC],  # mixers don't count
     ],
 )
-def test_only_a_straight_double_of_a_spirit_but_tequila_counts(glass):
-    gs = _game()
-    pid, _ = _me(gs)
-    _ice(gs)
-    _row(gs, 2).cards = []
-    gs = _drink(gs, *glass)
-    assert not gs.player_states[pid].drank_double_this_turn
-
-
-def test_a_double_in_the_bladder_is_not_enough():
+def test_an_ice_card_needs_two_of_the_same_spirit(bladder):
     gs = _game()
     pid, ps = _me(gs)
     _ice(gs)
-    ps.bladder = [Ingredient.GIN] * 2
-    with pytest.raises(GameException) as exc:
+    ps.bladder = list(bladder)
+    with pytest.raises(GameException):
         claim_card(gs, pid, "ice-1")
-    assert "double" in str(exc.value)
 
 
-def test_the_chance_to_claim_ice_ends_with_the_turn():
+def test_any_spirit_pays_for_ice_and_the_player_may_pick_which():
     gs = _game()
     pid, ps = _me(gs)
-    _row(gs, 3).cards = []  # no ice out: nothing holds the turn open
+    _ice(gs)
+    ps.bladder = [Ingredient.TEQUILA] * 2 + [Ingredient.RUM] * 2
+    _, payload = claim_card(gs, pid, "ice-1", spirit_type="RUM")
+    assert payload["cost"] == ["RUM", "RUM"]
+
+
+def test_drinking_a_glass_no_longer_has_anything_to_do_with_ice():
+    gs = _game()
+    pid, ps = _me(gs)
     _row(gs, 2).cards = []
-    gs = _drink(gs, Ingredient.VODKA, Ingredient.VODKA)
-    assert gs.player_turn != pid
-    assert not gs.player_states[pid].drank_double_this_turn
+    ps.cups[0] = Cup(ingredients=[Ingredient.VODKA, Ingredient.VODKA])
+    new, _ = actions.drink_cup(gs, pid, 0)
+    assert "drank_double_this_turn" not in new.to_dict()["player_states"][str(pid)]
 
 
 def test_a_double_with_nothing_else_needs_ice():
@@ -1354,7 +1356,8 @@ def test_bots_see_ice_claims_and_rocks_sales():
     # No ice yet, so the double can't be sold, but it can be drunk
     assert not any(a.action_type == "sell_cup" for a in acts)
     assert any(a.action_type == "drink_cup" for a in acts)
-    gs = _drink(gs, Ingredient.GIN, Ingredient.GIN)
+    ps.bladder = [Ingredient.GIN, Ingredient.GIN]
+    ps.cups[0] = Cup()
     acts = get_valid_actions(gs, pid)
     assert any(
         a.action_type == "claim_card" and a.params["card_id"] == "ice-1" for a in acts
@@ -1365,3 +1368,147 @@ def test_bots_see_ice_claims_and_rocks_sales():
     gs.main_action_taken_this_turn = False
     sells = [a for a in get_valid_actions(gs, pid) if a.action_type == "sell_cup"]
     assert [a.params["points"] for a in sells] == [3]
+
+
+# ─── Reserving an order ──────────────────────────────────────────────────────
+
+
+def _rum_cola() -> Card:
+    return _order("Rum and Cola", "simple", 2, spirit_type="RUM", mixer_type="COLA")
+
+
+def _with_orders(gs: GameState, *cards: Card) -> None:
+    _row(gs, 2).cards = list(cards)
+
+
+def test_reserving_takes_an_order_off_the_row_as_a_free_action():
+    gs = _game()
+    pid, _ = _me(gs)
+    _with_orders(gs, _rum_cola())
+    deck_before = len(gs.order_deck)
+    new, payload = actions.reserve_order(gs, pid, "o-Rum and Cola")
+    me = new.player_states[pid]
+    assert me.reserved_order["name"] == "Rum and Cola"
+    orders = _row(new, 2).cards
+    assert "o-Rum and Cola" not in [c.id for c in orders]
+    # A new order is dealt into the gap
+    assert len(orders) == 1 and len(new.order_deck) == deck_before - 1
+    assert payload["cards_dealt"] == [orders[0].name]
+    assert payload["is_free_action"] is True
+    assert not new.main_action_taken_this_turn
+    assert new.player_turn == pid
+
+
+def test_only_one_reserved_order_until_it_is_served():
+    gs = _game()
+    pid, ps = _me(gs)
+    ps.reserved_order = _rum_cola().to_dict()
+    with pytest.raises(GameException) as exc:
+        actions.reserve_order(gs, pid, _row(gs, 2).cards[0].id)
+    assert exc.value.status_code == 409
+    from playtesting.valid_actions import get_valid_actions
+
+    assert not any(a.action_type == "reserve_order" for a in get_valid_actions(gs, pid))
+
+
+def test_reserving_is_once_a_turn():
+    gs = _game()
+    pid, _ = _me(gs)
+    _with_orders(
+        gs,
+        _rum_cola(),
+        _order("Gin and Tonic", "simple", 2, spirit_type="GIN", mixer_type="TONIC"),
+    )
+    gs, _ = actions.reserve_order(gs, pid, "o-Rum and Cola")
+    gs.player_states[pid].reserved_order = None  # as if served straight away
+    with pytest.raises(GameException) as exc:
+        actions.reserve_order(gs, pid, "o-Gin and Tonic")
+    assert "this turn" in str(exc.value)
+
+
+def test_selling_a_match_serves_your_reserved_order_first():
+    gs = _game()
+    pid, ps = _me(gs)
+    table = _order("Rum and Cola ", "simple", 2, spirit_type="RUM", mixer_type="COLA")
+    _with_orders(gs, table)
+    ps.reserved_order = _rum_cola().to_dict()
+    ps.cups[0] = Cup(ingredients=[Ingredient.RUM, Ingredient.COLA])
+    new, payload = sell_cup(gs, pid, 0, [])
+    assert payload["points_earned"] == 1 + 2
+    assert payload["orders"] == [{"name": "Rum and Cola", "bonus": 2, "reserved": True}]
+    me = new.player_states[pid]
+    assert me.reserved_order is None
+    assert any(d["id"] == "o-Rum and Cola" for d in new.order_discard)
+    # The table order is still there for anyone
+    assert table.id in [c.id for c in _row(new, 2).cards]
+
+
+def test_nobody_else_can_serve_your_reserved_order():
+    gs = _game()
+    pid, _ = _me(gs)
+    other = next(p for p in gs.turn_order if p != pid)
+    gs.player_states[other].reserved_order = _rum_cola().to_dict()
+    _with_orders(gs)
+    gs.player_states[pid].cups[0] = Cup(ingredients=[Ingredient.RUM, Ingredient.COLA])
+    new, payload = sell_cup(gs, pid, 0, [])
+    assert payload["points_earned"] == 1
+    assert "orders" not in payload
+    assert new.player_states[other].reserved_order["name"] == "Rum and Cola"
+
+
+def test_clearing_the_orders_leaves_reserved_orders_alone():
+    gs = _game()
+    pid, ps = _me(gs)
+    ps.reserved_order = _rum_cola().to_dict()
+    ps.drunk_level = 2
+    new, _ = refresh_card_row(gs, pid, 2)
+    assert new.player_states[pid].reserved_order["name"] == "Rum and Cola"
+
+
+def test_a_reserved_order_is_discarded_when_its_player_is_out():
+    gs = _game()
+    pid, ps = _me(gs)
+    ps.reserved_order = _rum_cola().to_dict()
+    new, _ = actions.quit_game(gs, pid)
+    assert new.player_states[pid].reserved_order is None
+    assert any(d["id"] == "o-Rum and Cola" for d in new.order_discard)
+
+
+def test_a_reserved_order_survives_saving_and_loading():
+    gs = _game()
+    pid, ps = _me(gs)
+    ps.reserved_order = _rum_cola().to_dict()
+    again = GameState.from_dict(gs.to_dict())
+    assert again.player_states[pid].reserved_order == ps.reserved_order
+
+
+def test_bots_can_reserve_and_count_the_reserved_bonus():
+    from playtesting.valid_actions import get_valid_actions
+
+    gs = _game()
+    pid, ps = _me(gs)
+    _with_orders(gs, _rum_cola())
+    reserves = [
+        a for a in get_valid_actions(gs, pid) if a.action_type == "reserve_order"
+    ]
+    assert [a.params["card_id"] for a in reserves] == ["o-Rum and Cola"]
+    assert all(a.is_free for a in reserves)
+    gs, _ = actions.reserve_order(gs, pid, "o-Rum and Cola")
+    _with_orders(gs)
+    gs.player_states[pid].cups[0] = Cup(ingredients=[Ingredient.RUM, Ingredient.COLA])
+    sells = [a for a in get_valid_actions(gs, pid) if a.action_type == "sell_cup"]
+    assert [(a.params["points"], a.params.get("order")) for a in sells] == [
+        (3, "Rum and Cola")
+    ]
+
+
+def test_a_possible_reservation_holds_the_turn_open():
+    gs = _game()
+    pid, ps = _me(gs)
+    _row(gs, 3).cards = []  # nothing to claim
+    ps.bladder = [Ingredient.SODA]
+    gs, _ = go_for_a_wee(gs, pid)
+    assert gs.player_turn == pid
+    gs, payload = end_turn(gs, pid)
+    assert gs.player_turn != pid
+    assert "reserve_order" in payload["forfeited_free_actions"]

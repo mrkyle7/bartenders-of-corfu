@@ -860,6 +860,35 @@ button.glass { cursor: pointer; }
 
 /* Your mouth, while you're taking ingredients. */
 .mouth-spot { display: grid; justify-items: center; gap: 6px; min-width: 96px; }
+
+/* Reserved order: a spot on the bar beside the glasses, its card standing
+   where the glass bottoms are, with a plaque like theirs underneath. */
+.reserve-spot {
+    --cw: 132px;
+    display: grid;
+    grid-template-rows: var(--stand, auto) auto;
+    justify-items: center;
+    gap: 6px;
+}
+.reserve-spot > :first-child { align-self: end; }
+.reserve-spot .card { box-shadow: 0 1px 0 #b9a47c, 0 6px 12px rgba(0, 0, 0, 0.5); }
+.reserve-empty {
+    display: grid;
+    place-items: center;
+    width: var(--cw);
+    aspect-ratio: 63 / 88;
+    padding: 10px;
+    border: 2px dashed rgba(234, 241, 245, 0.28);
+    border-radius: calc(var(--cw) * 0.055);
+    color: var(--whitewash-dim);
+    font-size: 12px;
+    line-height: 1.35;
+    text-align: center;
+}
+.reserve-empty.is-open { border-color: rgba(240, 138, 36, 0.7); color: var(--whitewash); }
+.is-theirs .reserve-spot { --cw: 104px; }
+/* Rivals' cards are drawn compact (no rule text), so their empty spot is too */
+.is-theirs .reserve-empty { aspect-ratio: 63 / 69; }
 .mouth {
     display: grid;
     justify-items: center;
@@ -1325,6 +1354,8 @@ button.mouth.is-target .lips { animation: lips-open 1.6s ease-in-out infinite; }
     .mat-cards .card { --cw: 150px; }
     .is-theirs .mat-cards .card { --cw: 110px; }
     .glass-spot { max-width: 160px; }
+    .reserve-spot { --cw: 112px; }
+    .is-theirs .reserve-spot { --cw: 96px; }
     .chalk, .rulebook { padding: 14px; }
 }
 
@@ -1400,3 +1431,6 @@ body.live-narrow .table .across { grid-template-columns: 1fr; }
     font-size: 14px; line-height: 1.35; overflow-wrap: anywhere;
 }
 .mat-recap-tag { font-weight: 800; color: #ffd19a; text-transform: uppercase; letter-spacing: .04em; font-size: 12px; }
+
+/* The bar's opening line in the history isn't a move: no number. */
+.chalk-list li.is-opening { list-style: none; }

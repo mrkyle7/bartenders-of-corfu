@@ -150,7 +150,7 @@ export function cardText(card) {
         case 'cup_doubler': return 'Goes on one glass for good: drinks from it score double (not cocktails).';
         case 'specialist': return `+2 points on every drink with ${spirit} in it (not cocktails).`;
         case 'free_action': return FREE_ACTION_TEXT[card.free_action_type] ?? 'A free extra action every turn.';
-        case 'ice': return `Claim it the turn you drink a straight double. ${ICE_TOKENS} ice tokens: each sells a double with no mixer on the rocks for 3, then it’s gone.`;
+        case 'ice': return `${ICE_TOKENS} ice tokens: each sells a double with no mixer on the rocks for 3, then it’s gone.`;
         case 'order':
             if (card.drink === 'simple') return `Serve a ${card.name}, single or double, for +${card.bonus} on top.`;
             if (card.drink === 'rocks') return `Serve a double ${ING[card.spirit_type]?.label ?? ''} on the rocks for +${card.bonus} on top.`;
@@ -160,7 +160,7 @@ export function cardText(card) {
 }
 
 // What must be in your bladder to claim a card: a list of token names, where
-// 'ANY_SPIRIT' means one spirit of your choice (any but tequila for ice).
+// 'ANY_SPIRIT' means one spirit of your choice.
 export function cardCost(card) {
     switch (card.card_type) {
         case 'karaoke': return Array(2).fill(card.spirit_type); // and drunk 3+
@@ -169,7 +169,7 @@ export function cardCost(card) {
         case 'specialist': return Array(2).fill(card.spirit_type);
         case 'refresher': return Array(2).fill(card.mixer_type);
         case 'cup_doubler': return Array(3).fill('ANY_SPIRIT');
-        case 'ice': return Array(2).fill('ANY_SPIRIT'); // drunk as a straight double, not tequila
+        case 'ice': return Array(2).fill('ANY_SPIRIT');
         case 'order': return orderRecipe(card).cup;
         default: return [];
     }
@@ -186,6 +186,7 @@ export const FREE_ACTIONS = {
     claim_card: 'Claim a card',
     refresh_orders_row: 'Clear the orders',
     refresh_ability_row: 'Swipe the abilities',
+    reserve_order: 'Reserve an order',
     take_ingredients: 'Take (free)',
     sell_cup: 'Sell (free)',
     go_for_a_wee: 'Wee (free)',
@@ -237,6 +238,7 @@ export const RULES = [
             'Sell one glass or both. One spirit with one kind of mixer: 1 point. Two of the same spirit with one kind of mixer: 3. Tequila slammer (two tequila, nothing else): 3. A double with nothing else, over a token from an Ice card: 3 (“on the rocks”; not tequila).',
             'Cocktails score 10 (Long Island Iced Tea 15) and must match the recipe exactly, specials included. The Drinks menu lists them all.',
             'Serve a drink an order is calling for and you get its bonus too: +2 simple drinks or on the rocks, +3 slammer, +4 cocktails, +5 Long Island. Each glass serves one order; bonuses aren’t doubled.',
+            'Reserve an order (free, once a turn): take it from the orders row to keep by your mat. Only you can serve it. You hold one at a time, and can reserve another once it’s served.',
         ],
     },
     {
@@ -264,7 +266,7 @@ export const RULES = [
         items: [
             'Claim a card (free, once a turn) if your bladder holds its cost. The cost is only checked: it stays in your bladder. Stored spirits and specials don’t count.',
             'Karaoke: get up and sing! A song needs 2 of its spirit and you drunk 3 or more, wherever it turns up. Sing three and you win.',
-            'Ability cards: Store (keep a spirit on the card to pour or drink later), Refresher (a mixer that always sobers you), Cup doubler (a glass that scores double), Specialist (+2 on drinks with its spirit), Ice (claim it the turn you drink a straight double, two of one spirit but tequila and nothing else; 2 ice tokens, each sells a double with no mixer on the rocks, then it’s gone), and free-action cards that make taking, selling or weeing free. The card says what it does.',
+            'Ability cards: Store (keep a spirit on the card to pour or drink later), Refresher (a mixer that always sobers you), Cup doubler (a glass that scores double), Specialist (+2 on drinks with its spirit), Ice (costs 2 of any one spirit; 2 ice tokens, each sells a double with no mixer on the rocks, then it’s gone), and free-action cards that make taking, selling or weeing free. The card says what it does.',
             'Free-action cards: that action becomes free, before or after your main action, still once a turn. Done first, it can stand in for your main action.',
             'Clearing the orders (drunk 2 or more) or swiping the abilities (drunk 3 or more) is free, once a turn each: the whole row is discarded and a fresh one is dealt. When a deck runs out, its discards are shuffled to make a new one.',
         ],
@@ -313,11 +315,15 @@ export function describeMove(move, nameOf) {
         case 'sell_cup': {
             const cups = a.sold_cups ?? [a];
             const drinks = cups.map((c) => drinkName(c.ingredients ?? [], c.declared_specials ?? [])).join(' and ');
-            const orders = (a.orders ?? []).map((o) => o.name);
+            const orders = (a.orders ?? []).map((o) => (o.reserved ? `reserved ${o.name}` : o.name));
             return `${who} sold ${drinks} for ${a.points_earned} points${orders.length ? `, serving the ${orders.join(' and ')} order` : ''}`;
         }
         case 'drink_cup': return `${who} downed a glass of ${list(a.ingredients)}`;
         case 'go_for_a_wee': return `${who} went for a wee`;
+        case 'reserve_order': {
+            const dealt = a.cards_dealt ?? [];
+            return `${who} reserved ${a.card_name ? `the ${a.card_name} order` : 'an order'}${dealt.length ? `. ${dealt.join(', ')} appeared in its place` : ''}`;
+        }
         case 'claim_card': {
             const dealt = a.cards_dealt ?? [];
             return `${who} claimed ${a.card_name ?? 'a card'}${dealt.length ? `. ${dealt.join(', ')} appeared in its place` : ''}`;

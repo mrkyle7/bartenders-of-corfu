@@ -10,6 +10,26 @@ import re
 from tests.ui.conftest import _api_get, _api_post
 
 
+def _hand_over_turn(base_url, game_id, jwt, gs):
+    """The player whose turn it is pours blind bag draws into their glasses,
+    then ends the turn: an order they could reserve keeps it open."""
+    take = gs["player_states"][gs["player_turn"]]["take_count"]
+    _api_post(
+        base_url,
+        f"/v1/games/{game_id}/actions/take-ingredients",
+        jwt,
+        {
+            "assignments": [
+                {"source": "bag", "disposition": "cup", "cup_index": i % 2}
+                for i in range(take)
+            ]
+        },
+    )
+    after = _api_get(base_url, f"/v1/games/{game_id}", jwt)["game_state"]
+    if after["player_turn"] == gs["player_turn"]:
+        _api_post(base_url, f"/v1/games/{game_id}/actions/end-turn", jwt)
+
+
 def _started_game(base_url, new_user, new_game, other_user_and_jwt):
     _api_post(base_url, f"/v1/games/{new_game}/join", other_user_and_jwt["jwt"])
     _api_post(base_url, f"/v1/games/{new_game}/start", new_user["jwt"])
@@ -100,18 +120,7 @@ def test_bar_take_from_display_into_a_glass(
         # The other player goes first: they pour blind bag draws into
         # their glasses, which passes the turn over.
         other = other_user_and_jwt
-        take = gs["player_states"][gs["player_turn"]]["take_count"]
-        _api_post(
-            base_url,
-            f"/v1/games/{new_game}/actions/take-ingredients",
-            other["jwt"],
-            {
-                "assignments": [
-                    {"source": "bag", "disposition": "cup", "cup_index": i % 2}
-                    for i in range(take)
-                ]
-            },
-        )
+        _hand_over_turn(base_url, new_game, other["jwt"], gs)
         gs = _api_get(base_url, f"/v1/games/{new_game}", new_user["jwt"])["game_state"]
     assert gs["player_turn"] == me
 
@@ -135,8 +144,10 @@ def test_bar_take_from_display_into_a_glass(
     )
     after = _api_get(base_url, f"/v1/games/{new_game}", new_user["jwt"])["game_state"]
     assert after["player_states"][me]["cups"][0]["ingredients"] == [display[slot]]
-    # That finished the take, so the turn has passed
-    assert after["player_turn"] != me
+    # That finished the take: the main action is spent, and the turn waits
+    # because an order could still be reserved
+    assert after["main_action_taken_this_turn"]
+    assert after["player_turn"] == me
 
 
 def test_bar_everyone_mat_on_show(
@@ -184,8 +195,9 @@ def test_bar_rules_and_actions_are_on_show(
     if game["game_state"]["player_turn"] == new_user["user"]["id"]:
         bar = page.locator("#turnbar")
         assert "sell, drink a glass or wee" in bar.inner_text()
-        # A fresh player (sober, empty bladder) has no free action to use
-        assert page.locator(".action-strip").count() == 0
+        # A fresh player (sober, empty bladder) can only reserve an order
+        strip = page.locator(".action-strip .act")
+        assert strip.all_inner_texts() == ["Reserve an order"]
         assert "Needs drunk" not in bar.inner_text()
 
 
@@ -356,18 +368,7 @@ def _my_turn(base_url, new_user, new_game, other_user_and_jwt):
     game = _started_game(base_url, new_user, new_game, other_user_and_jwt)
     gs = game["game_state"]
     if gs["player_turn"] != new_user["user"]["id"]:
-        take = gs["player_states"][gs["player_turn"]]["take_count"]
-        _api_post(
-            base_url,
-            f"/v1/games/{new_game}/actions/take-ingredients",
-            other_user_and_jwt["jwt"],
-            {
-                "assignments": [
-                    {"source": "bag", "disposition": "cup", "cup_index": i % 2}
-                    for i in range(take)
-                ]
-            },
-        )
+        _hand_over_turn(base_url, new_game, other_user_and_jwt["jwt"], gs)
         gs = _api_get(base_url, f"/v1/games/{new_game}", new_user["jwt"])["game_state"]
     assert gs["player_turn"] == new_user["user"]["id"]
     return gs
@@ -552,6 +553,8 @@ def test_bar_done_placing_waits_for_the_whole_take(
         page.locator(".mat.is-mine button.glass").first.click()
     assert done.is_enabled()
     done.click()
+    # The take is done; an order could still be reserved, so end the turn
+    page.locator('[data-k="end-turn"]').click(timeout=10000)
     page.locator(".turnbar.tone-you").wait_for(state="detached", timeout=10000)
 
 

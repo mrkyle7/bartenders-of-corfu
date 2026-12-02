@@ -1651,6 +1651,37 @@ async def action_refresh_card_row(
         return JSONResponse(status_code=500, content={"error": "Action failed"})
 
 
+class ReserveOrderRequest(BaseModel):
+    card_id: str
+
+
+@app.post("/v1/games/{game_id}/actions/reserve-order")
+async def action_reserve_order(
+    game_id: str,
+    body: ReserveOrderRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+):
+    token_user, game, err = _game_action_precheck(game_id, request)
+    if err:
+        return err
+    try:
+        old_turn = game.game_state.player_turn if game.game_state else None
+        new_state, payload = gameManager.reserve_order(
+            game, token_user.id, body.card_id
+        )
+        _after_action(background_tasks, game, old_turn)
+        logger.info("%s reserved an order in game %s", token_user.username, game_id)
+        return JSONResponse(
+            content={"game_state": new_state.to_dict(), "move": payload}
+        )
+    except GameException as e:
+        return JSONResponse(status_code=e.status_code, content={"error": str(e)})
+    except Exception:
+        logger.exception("Error in reserve-order for game %s", game_id)
+        return JSONResponse(status_code=500, content={"error": "Action failed"})
+
+
 @app.post("/v1/games/{game_id}/actions/end-turn")
 async def action_end_turn(
     game_id: str, request: Request, background_tasks: BackgroundTasks

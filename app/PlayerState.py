@@ -80,7 +80,7 @@ class PlayerState:
         karaoke_cards_claimed: int = 0,
         status: str = "active",
         cards: list[dict] | None = None,
-        drank_double_this_turn: bool = False,
+        reserved_order: dict | None = None,
     ):
         self.player_id: UUID = player_id
         self.points: int = points
@@ -97,9 +97,9 @@ class PlayerState:
         self.status: str = status
         # Claimed ability cards (serialised dicts)
         self.cards: list[dict] = cards if cards is not None else []
-        # Drank a straight double (two of one spirit, not tequila, nothing
-        # else) with DrinkCup this turn: what an Ice card costs to claim.
-        self.drank_double_this_turn: bool = drank_double_this_turn
+        # An order card taken off the orders row for this player alone to
+        # serve (serialised dict), until they serve it
+        self.reserved_order: dict | None = reserved_order
 
     @property
     def take_count(self) -> int:
@@ -128,5 +128,7 @@ class PlayerState:
             "karaoke_cards_claimed": self.karaoke_cards_claimed,
             "status": self.status,
             "cards": [dict(c) for c in self.cards],
-            "drank_double_this_turn": self.drank_double_this_turn,
+            "reserved_order": dict(self.reserved_order)
+            if self.reserved_order
+            else None,
         }

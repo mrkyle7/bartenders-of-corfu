@@ -43,7 +43,7 @@ from app.Ingredient import (
 )
 from app.PlayerState import MAX_CUP_INGREDIENTS, MAX_CUP_SPECIALS, PlayerState
 from app.actions import _MIXERS, _SPIRITS
-from app.card import ORDERS_ROW
+from app.card import ORDERS_ROW, Card
 from app.cocktails import VALID_PAIRINGS, _RECIPES, drink_points, matches_order
 
 from playtesting.valid_actions import Action
@@ -545,6 +545,9 @@ def order_plans(gs: GameState, ps: PlayerState) -> dict[int, tuple]:
     Each order is planned for at most one cup.
     """
     orders = _order_cards(gs)
+    if ps.reserved_order is not None:
+        # Our own reserved order, which nobody else can serve
+        orders = [Card.from_dict(ps.reserved_order), *orders]
     if not orders:
         return {}
     in_reach = Counter(gs.open_display) + Counter(gs.specials_display)
@@ -584,6 +587,26 @@ def _worth_clearing_orders(gs: GameState, ps: PlayerState) -> bool:
         if pid != ps.player_id and not opp.is_eliminated
         for cup in opp.cups
     )
+
+
+def _reserve_order_action(
+    gs: GameState, ps: PlayerState, free_actions: list[Action]
+) -> Action | None:
+    """Reserve the table order one of our glasses is best placed to serve,
+    when it's within two ingredients, so no rival can serve it first."""
+    reserves = {
+        a.params.get("card_id"): a
+        for a in free_actions
+        if a.action_type == "reserve_order"
+    }
+    if not reserves:
+        return None
+    best = None
+    for order, needs in order_plans(gs, ps).values():
+        short = sum(needs.values())
+        if order.id in reserves and short <= 2 and (best is None or short < best[0]):
+            best = (short, reserves[order.id])
+    return best[1] if best else None
 
 
 def _clear_orders_action(free_actions: list[Action]) -> Action | None:
@@ -1273,11 +1296,11 @@ class Strategy(ABC):
         self, gs: GameState, player_id: UUID, free_actions: list[Action]
     ) -> Action | None:
         # Claiming is a free action: take any affordable card — free points
-        # are always better than nothing.
+        # are always better than nothing. Then reserve an order we're close to.
         claim = _free_claim_action(free_actions)
         if claim is not None:
             return claim
-        return None
+        return _reserve_order_action(gs, gs.player_states[player_id], free_actions)
 
     def choose_take_assignments(
         self, gs: GameState, player_id: UUID, count: int
@@ -2815,6 +2838,9 @@ class OrderChaser(Strategy):
         claim = _free_claim_action(free_actions)
         if claim is not None:
             return claim
+        reserve = _reserve_order_action(gs, gs.player_states[player_id], free_actions)
+        if reserve is not None:
+            return reserve
         clear = _clear_orders_action(free_actions)
         if clear is not None and _worth_clearing_orders(
             gs, gs.player_states[player_id]
