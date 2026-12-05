@@ -6,7 +6,9 @@ import time
 import unittest
 
 from fastapi.testclient import TestClient
-from app.api import app
+from uuid import UUID
+
+from app.api import app, jwt_handler
 from tests.accounts import register
 from app.db import db
 
@@ -406,19 +408,41 @@ class TestAdminBlockUnblock(TestAdminDeactivateReactivate):
     def _details(self, token):
         return self.client.get("/userDetails", cookies=self._auth(token)).json()
 
-    def test_admin_block_flags_the_account_but_login_still_works(self):
+    @staticmethod
+    def _decode_kid(token):
+        import jwt
+
+        return jwt.decode(token, options={"verify_signature": False})["kid"]
+
+    def test_blocked_player_signs_in_but_the_login_is_dead_everywhere(self):
         admin_token, _ = self._setup_admin()
         username = _unique("blocktarget")
         reg = self._register(username, f"{username}@example.com")
         user_id = reg.json()["id"]
+        before = self._token(self._login(username))
 
         resp = self.client.post(
             f"/v1/users/{user_id}/block", cookies=self._auth(admin_token)
         )
         self.assertEqual(resp.status_code, 200)
+
+        # Signing in still works, and says the account is blocked...
         login = self._login(username)
         self.assertEqual(login.status_code, 200)
-        self.assertTrue(self._details(self._token(login))["blocked"])
+        self.assertTrue(login.json()["blocked"])
+        # ...but the cookie it sets is signed with a key no game can find, and
+        # an earlier login stops working too.
+        dead = self._token(login)
+        self.assertNotEqual(
+            self._decode_kid(dead), str(jwt_handler.kid), "must not use the real key"
+        )
+        self.assertIsNone(db.get_public_key(UUID(self._decode_kid(dead))))
+        self.assertEqual(
+            self.client.get("/userDetails", cookies=self._auth(dead)).status_code, 401
+        )
+        self.assertEqual(
+            self.client.get("/userDetails", cookies=self._auth(before)).status_code, 401
+        )
 
     def test_admin_unblock_clears_the_flag(self):
         admin_token, _ = self._setup_admin()
