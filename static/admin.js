@@ -51,6 +51,12 @@ function renderUsers(users) {
             : '—';
         tr.appendChild(deactivatedTd);
 
+        const blockedTd = document.createElement('td');
+        blockedTd.textContent = u.blocked_at
+            ? `Blocked ${new Date(u.blocked_at).toLocaleString()}`
+            : '—';
+        tr.appendChild(blockedTd);
+
         const actionTd = document.createElement('td');
         if (u.status === 'active') {
             const btn = document.createElement('button');
@@ -64,6 +70,17 @@ function renderUsers(users) {
             btn.className = 'reactivate-btn';
             btn.onclick = () => reactivateUser(u.id);
             actionTd.appendChild(btn);
+        }
+        if (u.status === 'active') {
+            const blockBtn = document.createElement('button');
+            blockBtn.textContent = u.blocked ? 'Unblock' : 'Block';
+            blockBtn.className = u.blocked ? 'unblock-btn' : 'block-btn';
+            blockBtn.setAttribute(
+                'aria-label',
+                `${u.blocked ? 'Unblock' : 'Block'} ${u.username}`
+            );
+            blockBtn.onclick = () => changeBlock(u.id, u.blocked ? 'unblock' : 'block');
+            actionTd.appendChild(blockBtn);
         }
         tr.appendChild(actionTd);
 
@@ -96,6 +113,21 @@ async function reactivateUser(userId) {
     if (!response.ok) {
         const data = await response.json().catch(() => ({}));
         showAdminError(data.error || 'Failed to reactivate user.');
+        return;
+    }
+    await loadUsers();
+}
+
+async function changeBlock(userId, action) {
+    clearAdminError();
+    const response = await fetch(`/v1/users/${userId}/${action}`, { method: 'POST' });
+    if (response.status === 401) {
+        window.location.href = '/login';
+        return;
+    }
+    if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        showAdminError(data.error || `Failed to ${action} user.`);
         return;
     }
     await loadUsers();

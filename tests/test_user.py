@@ -155,6 +155,9 @@ class TestUser(unittest.TestCase):
             "created_at",
             "deactivated_at",
             "deactivated_by",
+            "blocked",
+            "blocked_at",
+            "blocked_by",
         }
         self.assertEqual(
             set(sensitive_dict.keys()),

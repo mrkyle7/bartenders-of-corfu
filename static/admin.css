@@ -68,3 +68,17 @@
 .reactivate-btn:hover {
     background: #14532d;
 }
+
+.block-btn,
+.unblock-btn {
+    display: inline;
+    margin: 0 0 0 6px;
+    padding: 4px 10px;
+    font-size: 0.85em;
+    background: #92400e;
+}
+
+.block-btn:hover,
+.unblock-btn:hover {
+    background: #78350f;
+}

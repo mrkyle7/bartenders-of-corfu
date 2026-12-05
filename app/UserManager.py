@@ -86,6 +86,31 @@ class UserManager:
             raise UserValidationError("Target user not found or is not active")
         db.deactivate_user(target_id, admin_id)
 
+    def block_user(self, admin_id: UUID, target_id: UUID) -> None:
+        """Admin blocks an account: it can still sign in, but the home page
+        sends it to a page saying it is blocked."""
+        admin = db.get_user_by_id(admin_id)
+        if not admin or not admin.is_admin:
+            raise UserManagerPermissionError("Admin access required")
+        if admin_id == target_id:
+            raise UserValidationError("You can't block your own account")
+        target = db.get_user_by_id(target_id)
+        if not target or target.status != "active":
+            raise UserValidationError("Target user not found or is not active")
+        if target.blocked_at:
+            raise UserValidationError("Target user is already blocked")
+        db.block_user(target_id, admin_id)
+
+    def unblock_user(self, admin_id: UUID, target_id: UUID) -> None:
+        """Admin lifts a block."""
+        admin = db.get_user_by_id(admin_id)
+        if not admin or not admin.is_admin:
+            raise UserManagerPermissionError("Admin access required")
+        target = db.get_user_by_id(target_id)
+        if not target or not target.blocked_at:
+            raise UserValidationError("Target user not found or is not blocked")
+        db.unblock_user(target_id)
+
     _BOT_DISPLAY_NAMES = {
         "random": "Randy Random",
         "karaoke": "Karaoke Kyle",

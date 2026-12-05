@@ -43,6 +43,8 @@ class User:
         self.password_changed_at: Optional[str] = None
         self.deactivated_at: Optional[str] = None
         self.deactivated_by: Optional[UUID] = None
+        self.blocked_at: Optional[str] = None
+        self.blocked_by: Optional[UUID] = None
         self.deleted_at: Optional[str] = None
         self.logged_out_at: Optional[str] = None
         self.google_id: Optional[str] = None
@@ -201,6 +203,10 @@ class User:
             result["deactivated_by"] = (
                 str(self.deactivated_by) if self.deactivated_by else None
             )
+            # A temporary block (admins set it): the player can still sign in.
+            result["blocked"] = bool(self.blocked_at)
+            result["blocked_at"] = self.blocked_at
+            result["blocked_by"] = str(self.blocked_by) if self.blocked_by else None
 
         if include_email:
             result["email"] = self.email
@@ -227,6 +233,8 @@ class User:
         user.deactivated_by = (
             UUID(data["deactivated_by"]) if data.get("deactivated_by") else None
         )
+        user.blocked_at = data.get("blocked_at")
+        user.blocked_by = UUID(data["blocked_by"]) if data.get("blocked_by") else None
         user.deleted_at = data.get("deleted_at")
         user.logged_out_at = data.get("logged_out_at")
         user.google_id = data.get("google_id")
