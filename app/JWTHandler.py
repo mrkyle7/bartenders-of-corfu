@@ -48,6 +48,8 @@ class JWTHandler:
         token says who they are, so they can switch back.
         """
         now = datetime.now(timezone.utc)
+        if getattr(user, "blocked_at", None):
+            return self._sign_dead(user, now)
         payload = {
             "sub": user.username,
             "id": str(user.id),
@@ -61,6 +63,28 @@ class JWTHandler:
         # PyJWT v2 returns a string
         token = jwt.encode(payload, self.private_key, algorithm=self.algorithm)
         return token
+
+    def _sign_dead(self, user: User, now: datetime) -> str:
+        """A token for a blocked account that nothing accepts.
+
+        A blocked player can still sign in (the home page then shows them a
+        page saying so), but every game checks the login cookie by looking up
+        the public key for its ``kid``. This one is signed with a throwaway key
+        that is never published, so no game (and not this server) finds a key,
+        and to all of them the player is signed out: they're sent to sign in,
+        and signing in sends them to the blocked page. Games need no change.
+        """
+        throwaway = rsa.generate_private_key(
+            public_exponent=65537, key_size=2048, backend=default_backend()
+        )
+        payload = {
+            "sub": user.username,
+            "id": str(user.id),
+            "iat": now,
+            "exp": now + timedelta(hours=self.expiration_hours),
+            "kid": str(uuid4()),
+        }
+        return jwt.encode(payload, throwaway, algorithm=self.algorithm)
 
     def verify(self, token: str) -> Optional[TokenUser]:
         """Verify a JWT token and return the username (sub), or None if invalid/expired."""

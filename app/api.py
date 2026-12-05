@@ -117,6 +117,15 @@ app.add_middleware(NoCacheStaticMiddleware)
 app.add_middleware(CanonicalLogMiddleware)
 
 
+def _signed_in_body(user, **extra) -> dict:
+    """What signing in answers with: the player, and ``blocked`` if an admin
+    has blocked the account (the home page then shows a page saying so)."""
+    body = {**user.to_dict(), **extra}
+    if getattr(user, "blocked_at", None):
+        body["blocked"] = True
+    return body
+
+
 def _verify_token(request: Request) -> TokenUser | None:
     """Extract and verify the JWT cookie. Returns TokenUser or None."""
     token = request.cookies.get("userjwt")
@@ -137,11 +146,21 @@ def _require_auth(request: Request) -> tuple[TokenUser | None, JSONResponse | No
             status_code=401, content={"error": "Authentication required"}
         )
 
+    # A blocked account's earlier logins stop working here too (new ones are
+    # signed with a key nothing accepts: JWTHandler._sign_dead).
+    blocked_user = userManager.get_user(token_user.id)
+    if blocked_user and blocked_user.blocked_at:
+        response = JSONResponse(
+            status_code=401, content={"error": "Authentication required"}
+        )
+        clear_auth_cookie(response)
+        return None, response
+
     # Server-side invalidation: reject tokens whose issue time is at or before the
     # last logout. iat_us in the JWT is a float with microsecond precision so that
     # tokens issued after a logout are distinguishable even within the same second.
     if token_user.iat is not None:
-        user = userManager.get_user(token_user.id)
+        user = blocked_user
         if user and user.logged_out_at:
             try:
                 logged_out_dt = datetime.fromisoformat(user.logged_out_at)
@@ -689,7 +708,9 @@ async def login(userLogin: UserLogin, background_tasks: BackgroundTasks):
             logger.info("User %s logged in successfully", user)
             activity.report(user.id, user.username, activity.SIGN_IN)
             response = JSONResponse(
-                content=user.to_dict(), status_code=200, headers={"Location": "/"}
+                content=_signed_in_body(user),
+                status_code=200,
+                headers={"Location": "/"},
             )
             set_auth_cookie(response, token)
             return response
@@ -753,7 +774,7 @@ async def confirm_password_reset(body: PasswordResetConfirm):
         user = password_reset.complete_reset(body.token, body.new_password)
     except UserValidationError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
-    response = JSONResponse(content=user.to_dict(), status_code=200)
+    response = JSONResponse(content=_signed_in_body(user), status_code=200)
     set_auth_cookie(response, jwt_handler.sign(user))
     activity.report(user.id, user.username, activity.SIGN_IN)
     return response
@@ -770,7 +791,7 @@ async def confirm_email_verification(body: EmailVerificationConfirm):
         user = email_verification.complete(body.token)
     except UserValidationError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
-    response = JSONResponse(content=user.to_dict(), status_code=200)
+    response = JSONResponse(content=_signed_in_body(user), status_code=200)
     set_auth_cookie(response, jwt_handler.sign(user))
     activity.report(user.id, user.username, activity.SIGN_IN)
     return response
@@ -799,7 +820,7 @@ async def sign_in_with_google(body: GoogleSignIn):
         status = 401 if str(e) == google_sign_in.INVALID_TOKEN else 403
         return JSONResponse(status_code=status, content={"error": str(e)})
     response = JSONResponse(
-        content={**user.to_dict(), "created": created},
+        content=_signed_in_body(user, created=created),
         status_code=201 if created else 200,
     )
     set_auth_cookie(response, jwt_handler.sign(user))
