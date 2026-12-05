@@ -1215,6 +1215,38 @@ async def reactivate_user(user_id: str, request: Request):
         )
 
 
+def _block_change(user_id: str, request: Request, action: str):
+    token_user, err = _require_auth(request)
+    if err:
+        return err
+    try:
+        change = (
+            userManager.block_user if action == "block" else userManager.unblock_user
+        )
+        change(token_user.id, UUID(user_id))
+        logger.info("User %s %sed by admin %s", user_id, action, token_user.username)
+        return JSONResponse(content={"message": f"User {action}ed"})
+    except UserManagerPermissionError as e:
+        return JSONResponse(status_code=403, content={"error": str(e)})
+    except (UserValidationError, ValueError) as e:
+        return JSONResponse(status_code=400, content={"error": str(e)})
+    except Exception:
+        logger.exception("Error trying to %s user %s", action, user_id)
+        return JSONResponse(
+            status_code=500, content={"error": f"Failed to {action} user"}
+        )
+
+
+@app.post("/v1/users/{user_id}/block")
+async def block_user(user_id: str, request: Request):
+    return _block_change(user_id, request, "block")
+
+
+@app.post("/v1/users/{user_id}/unblock")
+async def unblock_user(user_id: str, request: Request):
+    return _block_change(user_id, request, "unblock")
+
+
 @app.get("/v1/admin/users")
 async def admin_list_users(request: Request):
     token_user, err = _require_auth(request)

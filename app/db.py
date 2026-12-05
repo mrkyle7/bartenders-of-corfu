@@ -25,6 +25,8 @@ class Db:
         "password_changed_at",
         "deactivated_at",
         "deactivated_by",
+        "blocked_at",
+        "blocked_by",
         "deleted_at",
         "logged_out_at",
         "is_bot",
@@ -49,6 +51,8 @@ class Db:
                 "password_changed_at": row.get("password_changed_at"),
                 "deactivated_at": row.get("deactivated_at"),
                 "deactivated_by": row.get("deactivated_by"),
+                "blocked_at": row.get("blocked_at"),
+                "blocked_by": row.get("blocked_by"),
                 "deleted_at": row.get("deleted_at"),
                 "logged_out_at": row.get("logged_out_at"),
                 "is_bot": row.get("is_bot", False),
@@ -201,6 +205,24 @@ class Db:
                     "deactivated_by": None,
                 }
             )
+            .eq("id", str(target_id))
+            .execute()
+        )
+        return len(response.data) == 1
+
+    def block_user(self, target_id: UUID, admin_id: UUID) -> bool:
+        response = (
+            self.supabase.table("users")
+            .update({"blocked_at": self._now(), "blocked_by": str(admin_id)})
+            .eq("id", str(target_id))
+            .execute()
+        )
+        return len(response.data) == 1
+
+    def unblock_user(self, target_id: UUID) -> bool:
+        response = (
+            self.supabase.table("users")
+            .update({"blocked_at": None, "blocked_by": None})
             .eq("id", str(target_id))
             .execute()
         )

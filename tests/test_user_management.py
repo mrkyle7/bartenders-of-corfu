@@ -400,6 +400,80 @@ class TestAdminDeactivateReactivate(UserManagementTestCase):
         self.assertEqual(resp.status_code, 400)
 
 
+class TestAdminBlockUnblock(TestAdminDeactivateReactivate):
+    """A block is temporary and only flags the account: it can still sign in."""
+
+    def _details(self, token):
+        return self.client.get("/userDetails", cookies=self._auth(token)).json()
+
+    def test_admin_block_flags_the_account_but_login_still_works(self):
+        admin_token, _ = self._setup_admin()
+        username = _unique("blocktarget")
+        reg = self._register(username, f"{username}@example.com")
+        user_id = reg.json()["id"]
+
+        resp = self.client.post(
+            f"/v1/users/{user_id}/block", cookies=self._auth(admin_token)
+        )
+        self.assertEqual(resp.status_code, 200)
+        login = self._login(username)
+        self.assertEqual(login.status_code, 200)
+        self.assertTrue(self._details(self._token(login))["blocked"])
+
+    def test_admin_unblock_clears_the_flag(self):
+        admin_token, _ = self._setup_admin()
+        username = _unique("unblocktarget")
+        reg = self._register(username, f"{username}@example.com")
+        user_id = reg.json()["id"]
+        self.client.post(f"/v1/users/{user_id}/block", cookies=self._auth(admin_token))
+
+        resp = self.client.post(
+            f"/v1/users/{user_id}/unblock", cookies=self._auth(admin_token)
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(self._details(self._token(self._login(username)))["blocked"])
+
+    def test_non_admin_cannot_block_or_unblock(self):
+        username = _unique("noadminblock")
+        reg = self._register(username, f"{username}@example.com")
+        token = self._token(reg)
+        target = _unique("blockvictim")
+        user_id = self._register(target, f"{target}@example.com").json()["id"]
+        for action in ("block", "unblock"):
+            resp = self.client.post(
+                f"/v1/users/{user_id}/{action}", cookies=self._auth(token)
+            )
+            self.assertEqual(resp.status_code, 403)
+
+    def test_block_and_unblock_require_auth(self):
+        from uuid import uuid4
+
+        fresh = TestClient(app)
+        for action in ("block", "unblock"):
+            self.assertEqual(
+                fresh.post(f"/v1/users/{uuid4()}/{action}").status_code, 401
+            )
+
+    def test_cannot_block_yourself_or_block_twice_or_unblock_the_unblocked(self):
+        admin_token, admin_id = self._setup_admin()
+        auth = self._auth(admin_token)
+        self.assertEqual(
+            self.client.post(f"/v1/users/{admin_id}/block", cookies=auth).status_code,
+            400,
+        )
+        username = _unique("blocktwice")
+        user_id = self._register(username, f"{username}@example.com").json()["id"]
+        self.assertEqual(
+            self.client.post(f"/v1/users/{user_id}/unblock", cookies=auth).status_code,
+            400,
+        )
+        self.client.post(f"/v1/users/{user_id}/block", cookies=auth)
+        self.assertEqual(
+            self.client.post(f"/v1/users/{user_id}/block", cookies=auth).status_code,
+            400,
+        )
+
+
 class TestEmailPrivacy(UserManagementTestCase):
     """Email must only be visible to the user themselves via /userDetails."""
 
