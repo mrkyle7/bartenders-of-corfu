@@ -1067,6 +1067,10 @@ def _sell_one_cup(
 
     # CupDoubler doubling: non-cocktail drinks from a bendy-straw cup score double
     cocktail = is_cocktail(cup.ingredients, declared_specials)
+    # Breakdown: a one-point drink is a single; the rest are doubles
+    drink_category = "cocktails" if cocktail else ("singles" if pts == 1 else "doubles")
+    specialist_pts = 0
+    order_pts = 0
     if cup.has_cup_doubler and not cocktail:
         pts *= 2
 
@@ -1079,7 +1083,8 @@ def _sell_one_cup(
         }
         cup_spirit_types = {i.name for i in cup.ingredients if i in _SPIRITS}
         matching = specialist_spirit_types & cup_spirit_types
-        pts += len(matching) * 2
+        specialist_pts = len(matching) * 2
+        pts += specialist_pts
 
     # The player's own reserved order is served first; otherwise a matching
     # order on the table pays its bonus to whoever serves it first
@@ -1098,6 +1103,8 @@ def _sell_one_cup(
             ):
                 served = card
                 break
+    if served is not None:
+        order_pts = served.bonus
     if reserved:
         pts += served.bonus
         gs.order_discard.append(ps.reserved_order)
@@ -1116,6 +1123,16 @@ def _sell_one_cup(
 
     cup.ingredients = []
     ps.points += pts
+    if ps.score_breakdown is not None:
+        for category, amount in (
+            (drink_category, pts - specialist_pts - order_pts),
+            ("specialist", specialist_pts),
+            ("cocktail_orders" if cocktail else "drink_orders", order_pts),
+        ):
+            if amount:
+                ps.score_breakdown[category] = (
+                    ps.score_breakdown.get(category, 0) + amount
+                )
 
     result = {
         "cup_index": cup_index,
@@ -1361,7 +1378,7 @@ def claim_card(
 
     # Per-type effects (the cost stays in the bladder)
     if card_type == "karaoke":
-        ps.points += 5
+        ps.add_points("cards", 5)
         ps.karaoke_cards_claimed += 1
         ps.cards.append(target_card.to_dict())
 
@@ -1373,11 +1390,11 @@ def claim_card(
         card_dict = target_card.to_dict()
         card_dict["stored_spirits"] = [i.name for i in transferred]
         ps.cards.append(card_dict)
-        ps.points += 1
+        ps.add_points("cards", 1)
 
     elif card_type == "refresher":
         ps.cards.append(target_card.to_dict())
-        ps.points += 1
+        ps.add_points("cards", 1)
 
     elif card_type == "cup_doubler":
         cup = ps.cups[cup_index]
@@ -1386,21 +1403,21 @@ def claim_card(
         card_dict = target_card.to_dict()
         card_dict["cup_index"] = cup_index
         ps.cards.append(card_dict)
-        ps.points += 2
+        ps.add_points("cards", 2)
 
     elif card_type == "specialist":
         ps.cards.append(target_card.to_dict())
-        ps.points += 2
+        ps.add_points("cards", 2)
 
     elif card_type == "free_action":
         ps.cards.append(target_card.to_dict())
-        ps.points += 2
+        ps.add_points("cards", 2)
 
     elif card_type == "ice":
         card_dict = target_card.to_dict()
         card_dict["ice_tokens"] = ICE_TOKENS_PER_CARD
         ps.cards.append(card_dict)
-        ps.points += 1
+        ps.add_points("cards", 1)
 
     # Replace the claimed card's slot from the deck (if any cards remain)
     shown_before = {c.id for c in target_row.cards}

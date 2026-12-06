@@ -2045,6 +2045,41 @@ function winReason(state) {
     return { kind: 'points', text: 'Most points once the last round was played out.' };
 }
 
+// Where a player's points came from, as a nested list: selling cocktails,
+// selling drinks (singles, doubles, specialist boost, orders) and cards.
+// Null for games begun before points were tracked by source.
+function scoreBreakdown(ps) {
+    const b = ps.score_breakdown;
+    if (!b) return null;
+    const n = (k) => b[k] ?? 0;
+    const cocktails = n('cocktails') + n('cocktail_orders');
+    const drinks = n('singles') + n('doubles') + n('drink_orders') + n('specialist');
+    const group = (label, total, parts) => ({
+        label, total, parts: parts.filter(([, v]) => v > 0).map(([l, v]) => ({ label: l, total: v })),
+    });
+    return {
+        total: ps.points,
+        groups: [
+            group('Selling cocktails', cocktails, [['Cocktails', n('cocktails')], ['Orders bonus', n('cocktail_orders')]]),
+            group('Selling drinks', drinks, [['Singles', n('singles')], ['Doubles', n('doubles')], ['Orders bonus', n('drink_orders')], ['Specialist bonus', n('specialist')]]),
+            group('Cards', n('cards'), []),
+        ],
+    };
+}
+
+function breakdownView(ps) {
+    const bd = scoreBreakdown(ps);
+    if (!bd) return null;
+    return h('details.breakdown', {},
+        h('summary', { text: 'Points breakdown', 'aria-label': 'Show where this player\'s points came from' }),
+        h('p.bd-total', { text: `Total points: ${bd.total}` }),
+        h('ul.bd-groups', {}, bd.groups.filter((g) => g.total > 0).map((g) =>
+            h('li', {},
+                h('span.bd-line', {}, h('span', { text: g.label }), h('b', { text: String(g.total) })),
+                g.parts.length ? h('ul.bd-parts', {}, g.parts.map((p) =>
+                    h('li', {}, h('span.bd-line', {}, h('span', { text: p.label }), h('b', { text: String(p.total) }))))) : null))));
+}
+
 function standingNote(pid, ps, state, how) {
     const out = outReason(ps);
     if (out) return out;
@@ -2076,7 +2111,8 @@ function ending() {
                 h('span.standing-who', {},
                     h('span.standing-name', { text: pid === me.id ? `${seatName(pid)} (you)` : seatName(pid) }),
                     note ? h('span.standing-note', { text: note }) : null),
-                h('b', { text: plural(ps.points, 'point') }));
+                h('b', { text: plural(ps.points, 'point') }),
+                breakdownView(ps));
         })),
         h('div.ending-buttons', {},
             h('a.btn.go', { href: '/', text: 'Back to the games' }),
