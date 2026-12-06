@@ -10,6 +10,17 @@ MAX_CUP_INGREDIENTS = 5
 MAX_CUP_SPECIALS = 2
 MIN_BLADDER_CAPACITY = 4
 
+# Where a player's points came from, for the end-of-game breakdown.
+SCORE_KEYS = (
+    "cocktails",
+    "cocktail_orders",
+    "singles",
+    "doubles",
+    "drink_orders",
+    "specialist",
+    "cards",
+)
+
 
 class Cup:
     def __init__(
@@ -81,6 +92,7 @@ class PlayerState:
         status: str = "active",
         cards: list[dict] | None = None,
         reserved_order: dict | None = None,
+        score_breakdown: dict | None = None,
     ):
         self.player_id: UUID = player_id
         self.points: int = points
@@ -100,6 +112,16 @@ class PlayerState:
         # An order card taken off the orders row for this player alone to
         # serve (serialised dict), until they serve it
         self.reserved_order: dict | None = reserved_order
+        # Points by source (SCORE_KEYS); None for games begun before it existed
+        self.score_breakdown: dict | None = score_breakdown
+
+    def add_points(self, category: str, amount: int) -> None:
+        """Score points and record where they came from."""
+        self.points += amount
+        if self.score_breakdown is not None and amount:
+            self.score_breakdown[category] = (
+                self.score_breakdown.get(category, 0) + amount
+            )
 
     @property
     def take_count(self) -> int:
@@ -112,7 +134,13 @@ class PlayerState:
 
     @classmethod
     def new_player(cls, player_id: UUID) -> "PlayerState":
-        return cls(player_id, 0, 0, cups=[Cup(), Cup()])
+        return cls(
+            player_id,
+            0,
+            0,
+            cups=[Cup(), Cup()],
+            score_breakdown={k: 0 for k in SCORE_KEYS},
+        )
 
     def to_dict(self) -> dict:
         return {
@@ -130,5 +158,8 @@ class PlayerState:
             "cards": [dict(c) for c in self.cards],
             "reserved_order": dict(self.reserved_order)
             if self.reserved_order
+            else None,
+            "score_breakdown": dict(self.score_breakdown)
+            if self.score_breakdown is not None
             else None,
         }

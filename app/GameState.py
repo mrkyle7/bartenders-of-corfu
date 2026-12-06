@@ -324,6 +324,7 @@ class GameState:
                 status=ps_data.get("status", "active"),
                 cards=ps_data.get("cards", []),
                 reserved_order=ps_data.get("reserved_order"),
+                score_breakdown=ps_data.get("score_breakdown"),
             )
 
         card_rows = [CardRow.from_dict(r) for r in state_data.get("card_rows", [])]
