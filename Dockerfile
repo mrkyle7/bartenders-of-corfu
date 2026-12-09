@@ -35,6 +35,10 @@ COPY ml ./ml
 # The rulebook: the MCP server's get_rules tool reads it (app/mcp_server.py).
 COPY ["Game Rules.md", "./"]
 
+# Shown in the home page's footer (/version): set by CI to date and commit.
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
+
 EXPOSE 8080
 
 RUN useradd app

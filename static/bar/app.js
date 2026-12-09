@@ -2198,6 +2198,13 @@ async function renderLobby() {
                 onclick: () => act(async () => { await api.addAiBot(gameId, pick.value); await refresh(); return null; }),
             })));
     }
+    else if (isMember() && game.players.length < 4) {
+        // No AI bot of yours to seat: say where to make one.
+        parts.push(h('p.lobby-sub', {},
+            (myAiBots ?? []).length ? 'Your AI bots are all seated. ' : 'Want an AI to play alongside you? ',
+            h('a', { href: '/ai-bots', text: (myAiBots ?? []).length ? 'Manage your AI bots' : 'Make an AI bot', 'aria-label': 'Make or manage your AI bots (opens the AI bots page)' }),
+            '.'));
+    }
     if (host) {
         const select = h('select', { 'aria-label': 'Bot style', id: 'botStyle' },
             lobbyExtras.strategies.map((s) => h('option', { value: s, text: s })));
