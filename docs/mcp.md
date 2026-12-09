@@ -34,6 +34,11 @@ alongside it; the AI makes the bot's moves through the game's MCP server.
   requests, so it never holds a table up.
 - Retiring a bot revokes its tokens; old games keep its name.
 
+## Signing in instead (coming)
+
+Agents will be able to sign a player in with OAuth and Poppy instead of a
+pasted token: `docs/oauth.md`. It is off until `OAUTH_ENABLED` is set.
+
 ## Personal access tokens
 
 `app/ai_bots.py`, table `personal_access_tokens`.
