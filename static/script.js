@@ -509,3 +509,17 @@ async function init() {
 
     setUpNotifications();
 }
+
+// The running version in the footer (/version).
+async function showVersion() {
+    try {
+        const resp = await fetch('/version');
+        if (!resp.ok) return;
+        const { version } = await resp.json();
+        const el = document.getElementById('appVersion');
+        if (el && version) el.textContent = `Version ${version}`;
+    } catch {
+        // No version shown: nothing else depends on it.
+    }
+}
+window.addEventListener('DOMContentLoaded', showVersion);

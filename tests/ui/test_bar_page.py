@@ -6,6 +6,7 @@ and table views.
 
 import re
 
+from playwright.sync_api import expect
 
 from tests.ui.conftest import _api_get, _api_post
 
@@ -444,8 +445,9 @@ def test_bar_undo_prompt_names_the_move(
     page.goto(f"{base_url}/bar?id={new_game}")
     prompt = page.get_by_role("group", name="Undo request")
     prompt.wait_for(state="visible", timeout=10000)
-    assert "asked to take back:" in prompt.inner_text()
-    assert "drew 1 from the bag" in prompt.inner_text()
+    # It says "the last move" until the history has loaded, then names it.
+    expect(prompt).to_contain_text("asked to take back:", timeout=10000)
+    expect(prompt).to_contain_text("drew 1 from the bag")
 
 
 def test_bar_live_view_animates_a_pick_up(
