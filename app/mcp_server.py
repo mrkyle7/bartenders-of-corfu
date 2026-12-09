@@ -66,7 +66,8 @@ and params {"assignments": [...]}, one entry per ingredient: \
 {"source": "display" or "specials", "ingredient": "GIN", "display_index": 2, \
 "disposition": "cup" or "drink", "cup_index": 0 or 1}. Or draw blind with \
 draw_from_bag and params {"count": n}, then place each drawn ingredient with \
-take_ingredients using "source": "pending". Every ingredient you take must go \
+take_ingredients using "source": "pending" and its "ingredient" name (each \
+assignment goes to the drawn ingredient it names, in any order). Every ingredient you take must go \
 in a cup or be drunk. The turn moves on once you have taken them all.
 
 Be a good sport: the other players are people (and their bots).\
