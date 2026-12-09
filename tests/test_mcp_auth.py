@@ -11,6 +11,7 @@ import hashlib
 import json
 import time
 import uuid
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import jwt
@@ -97,6 +98,30 @@ class Store:
             "grant-public": {"account_id": str(OWNER), "client_id": PUBLIC_CLIENT},
         }
         self.grant_lookups = 0
+        self.poppy_sessions = {}
+        self.session_reads = 0
+        self.session_writes = []
+        self.sessions_down = False
+
+    # Poppy Sessions (app/poppy_sessions.py)
+    def get_poppy_session(self, key):
+        if self.sessions_down:
+            raise RuntimeError("down")
+        self.session_reads += 1
+        row = self.poppy_sessions.get(key)
+        return dict(row) if row else None
+
+    def start_poppy_session(self, row):
+        if self.sessions_down:
+            raise RuntimeError("down")
+        self.session_writes.append(("start", row))
+        self.poppy_sessions.setdefault(row["key"], dict(row))
+
+    def update_poppy_session(self, key, fields):
+        if self.sessions_down:
+            raise RuntimeError("down")
+        self.session_writes.append(("update", fields))
+        self.poppy_sessions[key].update(fields)
 
     def get_oauth_grant(self, grant_id):
         self.grant_lookups += 1
@@ -267,7 +292,26 @@ def test_no_token_points_at_the_resource_metadata():
         'resource_metadata="https://bartenders.cheetahmoongames.com/.well-known/oauth-protected-resource/mcp"'
         in challenge
     )
-    assert 'scope="games:read games:play"' in challenge
+    # tools/list needs only the read scope (RFC 6750 3.1: name what's needed).
+    assert 'scope="games:read"' in challenge
+    assert "error=" not in challenge
+
+
+@pytest.mark.parametrize(
+    "message,scope",
+    [
+        ({"method": "tools/call", "params": {"name": "take_action"}}, "games:play"),
+        ({"method": "tools/call", "params": {"name": "get_table"}}, "games:read"),
+        ({"method": "initialize"}, "games:read"),
+        (None, "games:read"),
+    ],
+)
+def test_no_token_names_the_scope_the_call_needs(message, scope):
+    denied = make_auth().authenticate({}, "POST", message)
+    challenge = denied.headers["WWW-Authenticate"]
+    assert denied.status == 401
+    assert f'scope="{scope}"' in challenge
+    assert "resource_metadata=" in challenge
     assert "error=" not in challenge
 
 
@@ -623,3 +667,144 @@ def test_big_redirected_or_junk_answers_are_refused():
         resolve=ok,
         connect=lambda a, h, p: (200, b'{"a": 1}'),
     ) == {"a": 1}
+
+
+# ── Poppy-Version (3.4) ──────────────────────────────────────
+
+
+@pytest.mark.parametrize("version", ["1.0", "1.1", "1.12"])
+def test_any_1x_poppy_version_is_accepted(version):
+    agent = Agent()
+    token = access_token()
+    assert isinstance(
+        call(make_auth(), token, agent.session(token), version=version), Principal
+    )
+
+
+@pytest.mark.parametrize("version", [None, "", "1", "2.0", "1.0.0", "v1.0", "10.0"])
+def test_a_missing_or_other_poppy_version_is_refused(version):
+    agent = Agent()
+    token = access_token()
+    denied = call(make_auth(), token, agent.session(token), version=version)
+    assert denied.status == 400 and denied.body == {"error": "version_unsupported"}
+
+
+# ── Poppy Sessions end (5.3-5.5) ─────────────────────────────
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1_800_000_000.0
+
+    def __call__(self):
+        return self.now
+
+
+def tracked_auth(store, clock):
+    from app.poppy_sessions import SessionTracker
+
+    return McpAuth(
+        store,
+        enabled=lambda: True,
+        tokens=AccessTokenVerifier(issuer=ISSUER, audience=MCP, keys=Keys()),
+        sessions=SessionVerifier(audiences={ISSUER}, fetch=fetch),
+        tracker=SessionTracker(store, clock=clock),
+    )
+
+
+def tracked_call(auth, agent, token, clock):
+    # Session JWTs carry real time; the tracker's own clock moves on.
+    return call(auth, token, agent.session(token))
+
+
+def test_a_session_starts_with_its_first_request_and_stores_only_a_hash():
+    store, clock = Store(), Clock()
+    auth = tracked_auth(store, clock)
+    agent = Agent("person-1")
+    token = access_token()
+    assert isinstance(tracked_call(auth, agent, token, clock), Principal)
+    [(key, row)] = store.poppy_sessions.items()
+    assert len(key) == 64 and row["player_id"] == str(OWNER)
+    text = json.dumps(row)
+    for raw in (AGENT, "s-1", "person-1"):
+        assert raw not in key and raw not in text
+
+
+def test_a_day_idle_ends_the_session_and_it_stays_ended():
+    store, clock = Store(), Clock()
+    auth = tracked_auth(store, clock)
+    agent = Agent()
+    token = access_token()
+    assert isinstance(tracked_call(auth, agent, token, clock), Principal)
+    clock.now += 23 * 3600
+    assert isinstance(tracked_call(auth, agent, token, clock), Principal)
+    clock.now += 24 * 3600 + 1
+    denied = tracked_call(auth, agent, token, clock)
+    assert denied.status == 400 and denied.body == {"error": "session_ended"}
+    [row] = store.poppy_sessions.values()
+    assert row["ended_at"]
+    # Remembered for 7 days, so the cleanup deletes it then.
+    ended = datetime.fromisoformat(row["ended_at"])
+    assert datetime.fromisoformat(row["expires_at"]) - ended == timedelta(days=7)
+    # A fresh instance (no cache) still refuses it.
+    other = tracked_auth(store, clock)
+    assert tracked_call(other, agent, token, clock).body == {"error": "session_ended"}
+
+
+def test_another_players_token_ends_the_session_for_both():
+    store, clock = Store(), Clock()
+    bob, bobs_bot = uuid.uuid4(), uuid.uuid4()
+    store.users[bob] = user(bob)
+    store.users[bobs_bot] = user(
+        bobs_bot, is_bot=True, bot_strategy=AI_STRATEGY, owner_id=bob
+    )
+    store.grants["grant-bob"] = {"account_id": str(bob), "client_id": AGENT}
+    auth = tracked_auth(store, clock)
+    agent = Agent()
+    mine = access_token()
+    assert isinstance(tracked_call(auth, agent, mine, clock), Principal)
+    bobs = access_token(sub=str(bob), bot_id=str(bobs_bot), grant_id="grant-bob")
+    assert tracked_call(auth, agent, bobs, clock).body == {"error": "session_ended"}
+    assert tracked_call(auth, agent, mine, clock).body == {"error": "session_ended"}
+    # A new session (another sid) for Bob is fine.
+    fresh = call(auth, bobs, agent.session(bobs, sid="s-2"))
+    assert isinstance(fresh, Principal)
+
+
+def test_last_used_is_written_at_most_every_ten_minutes_and_reads_are_cached():
+    store, clock = Store(), Clock()
+    auth = tracked_auth(store, clock)
+    agent = Agent()
+    token = access_token()
+    tracked_call(auth, agent, token, clock)
+    reads, writes = store.session_reads, len(store.session_writes)
+    for _ in range(5):
+        clock.now += 5
+        assert isinstance(tracked_call(auth, agent, token, clock), Principal)
+    assert store.session_reads == reads  # cached for a minute
+    assert len(store.session_writes) == writes
+    clock.now += 9 * 60
+    tracked_call(auth, agent, token, clock)
+    assert len(store.session_writes) == writes  # under 10 minutes: no write
+    clock.now += 61
+    tracked_call(auth, agent, token, clock)
+    assert store.session_writes[-1][0] == "update"
+    assert "last_used_at" in store.session_writes[-1][1]
+
+
+def test_if_sessions_cant_be_checked_the_call_is_refused():
+    store, clock = Store(), Clock()
+    store.sessions_down = True
+    agent = Agent()
+    token = access_token()
+    denied = tracked_call(tracked_auth(store, clock), agent, token, clock)
+    assert denied.status == 503 and denied.headers["Retry-After"]
+
+
+def test_a_public_client_without_a_session_isnt_tracked():
+    store, clock = Store(), Clock()
+    token = access_token(
+        client_auth="none", client_id=PUBLIC_CLIENT, grant_id="grant-public"
+    )
+    assert isinstance(call(tracked_auth(store, clock), token), Principal)
+    assert store.poppy_sessions == {}

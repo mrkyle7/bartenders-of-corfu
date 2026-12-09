@@ -26,6 +26,7 @@ Supabase serves every table in `public` over its REST API, and the project's pub
 - **The one exception is `public_keys`:** `anon` may read it (one `SELECT` policy and grant), so games can check a login cookie without waiting for this server to start. Public keys aren't secret. Never let anyone else write to it, and never add another policy or grant for a public role, on any table.
 - **No `SECURITY DEFINER` functions:** they run as their owner, past row level security.
 - **`oauth.artifacts` is the auth service's,** in a schema the REST API doesn't serve, reached by its own role `oauth_server` (which may touch nothing else) and read or deleted here only through `oauth_grant` and `oauth_forget_account`. See `docs/oauth.md`.
+- **`poppy_sessions` is server-only** (row level security on, no policies): only a hash of each Poppy session, its player and timestamps. Deleted with the player's account and cleaned by the hourly `oauth-artifacts-cleanup` job.
 - `tests/test_database_security.py` enforces this: on the migrations, and against the local Supabase with its publishable key (every other table refuses to be read or written, every function refuses to run, `public_keys` can only be read). Don't weaken or skip it; a new table that fails it needs fixing, not an exception.
 
 ## Architecture

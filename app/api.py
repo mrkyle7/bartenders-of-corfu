@@ -756,14 +756,13 @@ async def mcp_endpoint(request: Request):
     """The MCP server (Streamable HTTP, stateless, JSON answers): an AI plays
     as one AI bot, named by its personal access token or, once agent sign-in
     is on, by its OAuth grant (app/mcp_auth.py, docs/oauth.md)."""
+    # Read first: OAuth scopes are checked against the tools a call names
+    # before it runs, and a 401 names the scope the called tool needs.
     message, parsed = None, False
-    if (request.headers.get("authorization") or "").lower().startswith("bearer "):
-        # Read only for callers with a token: OAuth scopes are checked
-        # against the tools a call names before it runs.
-        try:
-            message, parsed = await request.json(), True
-        except Exception:
-            pass
+    try:
+        message, parsed = await request.json(), True
+    except Exception:
+        pass
     principal = _mcp_auth.authenticate(request.headers, "POST", message)
     if isinstance(principal, Denied):
         return JSONResponse(

@@ -22,12 +22,17 @@ class FakeQuery:
         self.values = values
         return self
 
+    def delete(self):
+        self.kind = "delete"
+        return self
+
     def eq(self, column, value):
+        self.args = (column, value)
         return self
 
     def execute(self):
         self.client.calls.append((self.kind, self.name, self.args))
-        if self.kind == "rpc" and self.client.rpc_fails:
+        if self.kind in ("rpc", "delete") and self.client.rpc_fails:
             raise RuntimeError("database asleep")
         if self.kind == "table":
             return SimpleNamespace(data=[{"id": "x"}] if self.client.row_found else [])
@@ -63,11 +68,13 @@ def test_the_account_change_forgets_its_agents(name, change):
     client = FakeClient()
     uid = uuid4()
     assert change(_db(client), uid) is True
-    assert client.calls[-1] == (
+    assert (
         "rpc",
         "oauth_forget_account",
         {"p_account_id": str(uid)},
-    )
+    ) in client.calls
+    # Its Poppy sessions too (app/poppy_sessions.py).
+    assert client.calls[-1] == ("delete", "poppy_sessions", ("player_id", str(uid)))
 
 
 @pytest.mark.parametrize("name,change", CHANGES)

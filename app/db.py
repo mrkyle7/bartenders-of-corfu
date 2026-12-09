@@ -278,6 +278,36 @@ class Db:
             logging.warning(
                 "Couldn't forget a player's OAuth agents: %s", type(e).__name__
             )
+        try:
+            self.supabase.table("poppy_sessions").delete().eq(
+                "player_id", str(user_id)
+            ).execute()
+        except Exception as e:
+            logging.warning(
+                "Couldn't forget a player's Poppy sessions: %s", type(e).__name__
+            )
+
+    # Poppy Sessions the MCP server has seen (app/poppy_sessions.py). Keyed by
+    # a hash; these raise on failure, and the caller answers 503.
+
+    def get_poppy_session(self, key: str) -> dict | None:
+        response = (
+            self.supabase.table("poppy_sessions")
+            .select("player_id,last_used_at,ended_at")
+            .eq("key", key)
+            .limit(1)
+            .execute()
+        )
+        return response.data[0] if response.data else None
+
+    def start_poppy_session(self, row: dict) -> None:
+        """Insert, leaving an existing row alone (another instance won)."""
+        self.supabase.table("poppy_sessions").upsert(
+            row, on_conflict="key", ignore_duplicates=True
+        ).execute()
+
+    def update_poppy_session(self, key: str, fields: dict) -> None:
+        self.supabase.table("poppy_sessions").update(fields).eq("key", key).execute()
 
     def get_oauth_grant(self, grant_id: str) -> dict | None:
         """The live OAuth grant ``grant_id`` (account_id, client_id, payload,

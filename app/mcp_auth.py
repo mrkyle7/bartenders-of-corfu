@@ -38,8 +38,10 @@ from app.oauth_tokens import (
     principal_for,
 )
 from app.poppy_session import SessionError, SessionVerifier
+from app.poppy_sessions import SessionEnded, SessionTracker
 
 REALM = "bartenders-mcp"
+READ_SCOPE = "games:read"
 
 
 def oauth_enabled() -> bool:
@@ -86,6 +88,7 @@ class McpAuth:
         enabled=oauth_enabled,
         tokens: AccessTokenVerifier | None = None,
         sessions: SessionVerifier | None = None,
+        tracker: SessionTracker | None = None,
         clock=time.time,
     ):
         self.store = store
@@ -93,6 +96,7 @@ class McpAuth:
         self._tokens = tokens
         self._sessions = sessions
         self.clock = clock
+        self.tracker = tracker or SessionTracker(store, clock=clock)
         self.limits = {
             "grant": _Window(120, clock),
             "agent": _Window(1200, clock),
@@ -134,20 +138,21 @@ class McpAuth:
             parts.append(f'resource_metadata="{self.resource_metadata_url()}"')
         return "Bearer " + ", ".join(parts)
 
-    def unauthorised(self, *, had_token: bool) -> Denied:
+    def unauthorised(self, *, had_token: bool, message=None) -> Denied:
         if self.enabled():
-            message = "Sign in through your AI agent, or send a personal access token: Authorization: Bearer <token>"
+            text = "Sign in through your AI agent, or send a personal access token: Authorization: Bearer <token>"
         else:
-            message = (
-                "A personal access token is required: Authorization: Bearer <token>"
-            )
+            text = "A personal access token is required: Authorization: Bearer <token>"
         if had_token or not self.enabled():
             # With OAuth off this is exactly the answer personal access
             # tokens always got.
             challenge = self._challenge("invalid_token")
         else:
-            challenge = self._challenge(scope=" ".join(ai_bots.SCOPES))
-        return Denied(401, {"error": message}, {"WWW-Authenticate": challenge})
+            # RFC 6750 3.1 / Poppy 7: name what's needed, and no error: the
+            # called tool's scope for a tools/call, else the read scope.
+            needed = sorted(_scopes_needed(message)) or [READ_SCOPE]
+            challenge = self._challenge(scope=" ".join(needed))
+        return Denied(401, {"error": text}, {"WWW-Authenticate": challenge})
 
     def insufficient_scope(self, needed: list[str]) -> Denied:
         scope = " ".join(needed)
@@ -186,7 +191,7 @@ class McpAuth:
         scheme, _, raw = header.partition(" ")
         raw = raw.strip()
         if scheme.lower() != "bearer" or not raw:
-            return self.unauthorised(had_token=False)
+            return self.unauthorised(had_token=False, message=message)
 
         if not (self.enabled() and looks_like_jwt(raw)):
             principal = ai_bots.authenticate(raw, self.store)
@@ -220,6 +225,25 @@ class McpAuth:
             principal = principal_for(token, self.store)
         except TokenError:
             return self.unauthorised(had_token=True)
+
+        if session is not None:
+            # Poppy 5.3-5.5: a session ends after a day idle, or when another
+            # player's token comes with it.
+            try:
+                self.tracker.check(
+                    client_id=session.client_id,
+                    sid=session.sid,
+                    sub=session.sub,
+                    player_id=token.sub,
+                )
+            except SessionEnded:
+                return self.session_error("session_ended")
+            except Exception:  # the store: never let an unchecked session through
+                return Denied(
+                    503,
+                    {"error": "Try again in a moment"},
+                    {"Retry-After": "5"},
+                )
 
         for name, key in (
             ("grant", token.grant_id),
