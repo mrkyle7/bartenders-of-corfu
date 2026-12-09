@@ -21,6 +21,7 @@ from app import google_sign_in
 from app import activity
 from app import family
 from app import ai_bots
+from app.mcp_auth import Denied, McpAuth
 from app.mcp_server import McpServer
 from app.auth_cookie import clear_auth_cookie, set_auth_cookie
 from app.valid_actions_view import valid_actions_view
@@ -746,32 +747,30 @@ _mcp = McpServer(
 )
 
 
-def _mcp_unauthorised() -> JSONResponse:
-    return JSONResponse(
-        status_code=401,
-        content={
-            "error": "A personal access token is required: Authorization: Bearer <token>"
-        },
-        headers={
-            "WWW-Authenticate": 'Bearer realm="bartenders-mcp", error="invalid_token"'
-        },
-    )
+_mcp_auth = McpAuth(db)
 
 
 @app.post("/mcp")
 async def mcp_endpoint(request: Request):
     """The MCP server (Streamable HTTP, stateless, JSON answers): an AI plays
-    as one AI bot, named by the personal access token it sends."""
-    header = request.headers.get("authorization") or ""
-    scheme, _, raw = header.partition(" ")
-    if scheme.lower() != "bearer" or not raw.strip():
-        return _mcp_unauthorised()
-    principal = ai_bots.authenticate(raw.strip(), db)
-    if principal is None:
-        return _mcp_unauthorised()
-    try:
-        message = await request.json()
-    except Exception:
+    as one AI bot, named by its personal access token or, once agent sign-in
+    is on, by its OAuth grant (app/mcp_auth.py, docs/oauth.md)."""
+    message, parsed = None, False
+    if (request.headers.get("authorization") or "").lower().startswith("bearer "):
+        # Read only for callers with a token: OAuth scopes are checked
+        # against the tools a call names before it runs.
+        try:
+            message, parsed = await request.json(), True
+        except Exception:
+            pass
+    principal = _mcp_auth.authenticate(request.headers, "POST", message)
+    if isinstance(principal, Denied):
+        return JSONResponse(
+            status_code=principal.status,
+            content=principal.body,
+            headers=principal.headers,
+        )
+    if not parsed:
         return JSONResponse(
             status_code=400,
             content={

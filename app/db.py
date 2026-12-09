@@ -279,6 +279,26 @@ class Db:
                 "Couldn't forget a player's OAuth agents: %s", type(e).__name__
             )
 
+    def get_oauth_grant(self, grant_id: str) -> dict | None:
+        """The live OAuth grant ``grant_id`` (account_id, client_id, payload,
+        expires_at), or None if it's gone, expired or can't be read.
+
+        Read on every OAuth call to /mcp, so Disconnect takes effect at once.
+        """
+        if not grant_id or not isinstance(grant_id, str) or len(grant_id) > 200:
+            return None
+        try:
+            response = self.supabase.rpc(
+                "oauth_grant", {"p_grant_id": grant_id}
+            ).execute()
+        except Exception as e:  # never log the grant id: it names a sign-in
+            logging.warning("Couldn't read an OAuth grant: %s", type(e).__name__)
+            return None
+        rows = response.data or []
+        if isinstance(rows, dict):
+            rows = [rows]
+        return rows[0] if rows else None
+
     def delete_user(self, user_id: UUID) -> bool:
         response = (
             self.supabase.table("users")

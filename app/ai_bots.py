@@ -54,13 +54,20 @@ class AiBotError(Exception):
 
 @dataclass(frozen=True)
 class Principal:
-    """Who an MCP request acts as: the bot, and what its token allows."""
+    """Who an MCP request acts as: the bot, and what its token allows.
+
+    From a personal access token, ``token_id`` is that token's id. From an
+    OAuth access token (docs/oauth.md), ``grant_id`` and ``client_id`` name the
+    player's grant and the agent instead.
+    """
 
     bot_id: UUID
     bot_name: str
     owner_id: UUID
     scopes: frozenset[str]
-    token_id: UUID
+    token_id: UUID | None = None
+    grant_id: str | None = None
+    client_id: str | None = None
 
     def can(self, scope: str) -> bool:
         return scope in self.scopes

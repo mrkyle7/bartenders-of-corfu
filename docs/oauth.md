@@ -11,9 +11,9 @@ on.
 
 | Step | Where | State |
 | --- | --- | --- |
-| Storage for the authorization server | this repo, `20261210000001_oauth_storage.sql` | this change |
-| The authorization server, consent page, connected agents | `auth.cheetahmoongames.com`, mrkyle7/cheetahmoongames `auth/` | next |
-| `/mcp` takes OAuth access tokens and checks Poppy sessions | this repo | later |
+| Storage for the authorization server | this repo, `20261210000001_oauth_storage.sql` | done |
+| The authorization server, consent page, connected agents | `auth.cheetahmoongames.com`, mrkyle7/cheetahmoongames `auth/` | done (dark) |
+| `/mcp` takes OAuth access tokens and checks Poppy sessions | this repo, `app/mcp_auth.py` | done (dark: `OAUTH_ENABLED`) |
 | Discovery documents and `/.well-known/poppy.json` | this repo and the auth service | last |
 
 ## One authorization server for every game
@@ -41,6 +41,49 @@ pg_cron job (`oauth-artifacts-cleanup`, hourly) deletes it.
 - **Players leaving.** Deleting, deactivating or blocking an account forgets
   every agent it connected (`Db.forget_oauth_agents`, called from
   `delete_user`, `deactivate_user` and `block_user`).
+
+## How `/mcp` checks a signed-in agent
+
+`app/mcp_auth.py`, only while `OAUTH_ENABLED=true` (off by default; with it
+off, a JWT is just a bad token and every answer is exactly what personal
+access tokens always got). Personal access tokens (`bocpat_...`) go the way
+they always did either way.
+
+1. **The access token** (`app/oauth_tokens.py`): a JWT, header `alg` ES256 and
+   `typ` at+jwt, signed by a key from `<issuer>/oauth/jwks` (cached 10
+   minutes), `iss` the issuer (`OAUTH_ISSUER`), `aud` exactly `MCP_URL` (one
+   string, not a list), not expired, no `cnf` (proof-of-possession tokens are
+   refused), with `sub` (the player), `client_id` (the agent), `grant_id`,
+   `scope` and `bot_id` (the player's AI bot it plays as).
+2. **A Poppy session** (`app/poppy_session.py`), required when the agent
+   signed in with `private_key_jwt` (the token's `client_auth`), and checked
+   whenever one is sent: `Poppy-Version: 1.0`; a `poppy-session+jwt` (ES256)
+   from the token's agent, signed by the key its `poppy_dlg` delegation
+   (`poppy-delegation+jwt`, ES256 or PS384, at most 24 hours, signed by a key
+   the agent publishes at its own host's `jwks_uri`) names in `cnf.jwk`, never
+   by a published key itself; `aud` the issuer or
+   `https://bartenders.cheetahmoongames.com`; `htm` POST and `htu` `MCP_URL`;
+   `iat` within 60 seconds; `ath` the token's hash; each `jti` once; one
+   delegated key for one `sub`. Agents' documents are fetched by
+   `app/safe_fetch.py`: https on port 443 only, public addresses only (checked
+   after resolving, then connected to by that address), no redirects, 64 KB,
+   5 seconds.
+3. **The grant**, looked up on every call (`Db.get_oauth_grant`, through
+   `oauth_grant`): still there, for the same player and agent. Disconnect
+   works at once.
+4. **The bot and its owner**, as for a personal access token.
+5. **Rate limits** per minute (in memory, per instance): 120 per grant, 1200
+   per agent, 120 per Poppy session, 300 per player.
+
+| Answer | When |
+| --- | --- |
+| 401, `WWW-Authenticate: Bearer ... resource_metadata="https://bartenders.cheetahmoongames.com/.well-known/oauth-protected-resource/mcp"` (plus `scope` when there's no token) | no token, or a bad, expired or disconnected one |
+| 400 `{"error": "invalid_session"}` | a missing or bad Poppy session |
+| 400 `{"error": "version_unsupported"}` | a session without `Poppy-Version: 1.0` |
+| 403 `{"error": "insufficient_scope"}`, `WWW-Authenticate` naming the scope | a tool the token's scopes don't cover (a personal access token still gets a tool error) |
+| 429 with `Retry-After` | over a rate limit |
+
+Tests: `tests/test_mcp_auth.py` (personal access tokens first).
 
 ## Owner steps
 
