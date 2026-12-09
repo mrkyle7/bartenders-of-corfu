@@ -1,6 +1,6 @@
 [project]
 name = "bartenders-of-corfu"
-version = "0.2.0"
+version = "0.1.0"
 description = "Python implementation of the board game classic: Bartenders of Corfu"
 readme = "README.md"
 requires-python = ">=3.13"
