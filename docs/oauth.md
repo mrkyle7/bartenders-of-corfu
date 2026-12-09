@@ -14,7 +14,7 @@ on.
 | Storage for the authorization server | this repo, `20261210000001_oauth_storage.sql` | done |
 | The authorization server, consent page, connected agents | `auth.cheetahmoongames.com`, mrkyle7/cheetahmoongames `auth/` | done (dark) |
 | `/mcp` takes OAuth access tokens and checks Poppy sessions | this repo, `app/mcp_auth.py` | done (dark: `OAUTH_ENABLED`) |
-| Discovery documents and `/.well-known/poppy.json` | this repo and the auth service | last |
+| Discovery documents and `/.well-known/poppy.json` | this repo, `app/discovery.py` | done (dark: `OAUTH_ENABLED`, then `POPPY_ENABLED`) |
 
 ## One authorization server for every game
 
@@ -84,6 +84,22 @@ they always did either way.
 | 429 with `Retry-After` | over a rate limit |
 
 Tests: `tests/test_mcp_auth.py` (personal access tokens first).
+
+## Discovery
+
+`app/discovery.py`. Each answers 404 until its flag is on, then serves JSON
+with `Access-Control-Allow-Origin: *`.
+
+| Path | Flag | What |
+| --- | --- | --- |
+| `/.well-known/oauth-protected-resource` | `OAUTH_ENABLED` | RFC 9728 for the domain: `resource` `https://bartenders.cheetahmoongames.com`, the issuer |
+| `/.well-known/oauth-protected-resource/mcp` | `OAUTH_ENABLED` | the same for the MCP server: `resource` exactly `MCP_URL`. The 401 from `/mcp` points here |
+| `/.well-known/poppy.json` | `OAUTH_ENABLED` and `POPPY_ENABLED` | Poppy 1.0: organization (domain = this host), the issuer, scopes and scope hints, the MCP server |
+
+The scopes and hints copy the issuer's (cheetahmoongames `auth/src/scopes.js`):
+change both together. The issuer must list `https://bartenders.cheetahmoongames.com`
+in its `protected_resources` and the MCP URL in its resources (cheetahmoongames
+`oauth_resources`).
 
 ## Owner steps
 

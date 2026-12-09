@@ -33,6 +33,7 @@ _SUPABASE_DEPENDENT_FILES = {
     "test_game_manager.py",
     "test_game_actions_bdd.py",
     "test_ai_bots_bdd.py",
+    "test_oauth_routes.py",
 }
 
 SUPABASE_AVAILABLE = False
