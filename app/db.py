@@ -262,6 +262,23 @@ class Db:
     def _now() -> str:
         return datetime.now(timezone.utc).isoformat()
 
+    def forget_oauth_agents(self, user_id: UUID) -> None:
+        """Disconnect every AI agent the player signed in with OAuth.
+
+        Deletes their grants, tokens, codes and sessions (``oauth.artifacts``,
+        written by the auth service; see docs/oauth.md). Never raises: the
+        account change it goes with has already happened, and the MCP server
+        refuses tokens for accounts that can't play anyway.
+        """
+        try:
+            self.supabase.rpc(
+                "oauth_forget_account", {"p_account_id": str(user_id)}
+            ).execute()
+        except Exception as e:  # don't log the response: it may name the account
+            logging.warning(
+                "Couldn't forget a player's OAuth agents: %s", type(e).__name__
+            )
+
     def delete_user(self, user_id: UUID) -> bool:
         response = (
             self.supabase.table("users")
@@ -278,6 +295,8 @@ class Db:
             .eq("id", str(user_id))
             .execute()
         )
+        if response.data:
+            self.forget_oauth_agents(user_id)
         return len(response.data) == 1
 
     def deactivate_user(self, target_id: UUID, admin_id: UUID) -> bool:
@@ -293,6 +312,8 @@ class Db:
             .eq("id", str(target_id))
             .execute()
         )
+        if response.data:
+            self.forget_oauth_agents(target_id)
         return len(response.data) == 1
 
     def reactivate_user(self, target_id: UUID) -> bool:
@@ -317,6 +338,8 @@ class Db:
             .eq("id", str(target_id))
             .execute()
         )
+        if response.data:
+            self.forget_oauth_agents(target_id)
         return len(response.data) == 1
 
     def unblock_user(self, target_id: UUID) -> bool:
