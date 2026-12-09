@@ -21,7 +21,8 @@ from app import google_sign_in
 from app import activity
 from app import family
 from app import ai_bots
-from app.mcp_auth import Denied, McpAuth
+from app import discovery
+from app.mcp_auth import Denied, McpAuth, oauth_enabled
 from app.mcp_server import McpServer
 from app.auth_cookie import clear_auth_cookie, set_auth_cookie
 from app.valid_actions_view import valid_actions_view
@@ -783,6 +784,30 @@ async def mcp_endpoint(request: Request):
     if answer is None:
         return Response(status_code=202)
     return JSONResponse(content=answer)
+
+
+# ─── Discovery for agents (app/discovery.py), dark until their flags ─────
+
+
+def _discovery(document, enabled) -> Response:
+    if not enabled():
+        return Response(status_code=404)
+    return JSONResponse(content=document(), headers=discovery.HEADERS)
+
+
+@app.get("/.well-known/oauth-protected-resource")
+async def protected_resource_metadata():
+    return _discovery(discovery.domain_metadata, oauth_enabled)
+
+
+@app.get(discovery.mcp_metadata_path())
+async def mcp_protected_resource_metadata():
+    return _discovery(discovery.mcp_metadata, oauth_enabled)
+
+
+@app.get("/.well-known/poppy.json")
+async def poppy_json():
+    return _discovery(discovery.poppy_json, discovery.poppy_enabled)
 
 
 @app.get("/mcp")
