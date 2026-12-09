@@ -24,6 +24,7 @@ let game = null;
 let valid = { actions: [], available_types: {}, can_end_turn: false };
 let moves = [];
 const names = {};
+const owners = {}; // AI bot id → the player who owns it (app/ai_bots.py)
 let busy = false;
 let lastSignature = '';
 let endingShown = false;
@@ -244,7 +245,9 @@ async function ensureNames(g) {
     const missing = [...new Set([g.host, ...g.players])].filter((id) => !names[id]);
     await Promise.all(missing.map(async (id) => {
         try {
-            names[id] = (await api.user(id)).username ?? 'A player';
+            const u = await api.user(id);
+            names[id] = u.username ?? 'A player';
+            if (u.owner_id) owners[id] = u.owner_id;
         } catch {
             names[id] = 'A player';
         }
@@ -2124,6 +2127,7 @@ function ending() {
 // ─── Lobby ──────────────────────────────────────────────────────────────────
 
 let lobbyExtras = null;
+let myAiBots = null; // your AI bots, for seating them (loaded once)
 
 let invite = null; // built once so re-renders keep its state
 
@@ -2145,12 +2149,25 @@ async function renderLobby() {
             lobbyExtras = { strategies: [], modes: [] };
         }
     }
+    if (isMember() && myAiBots === null) {
+        try {
+            myAiBots = (await api.myAiBots()).bots ?? [];
+        } catch {
+            myAiBots = [];
+        }
+    }
+    const aiNote = (pid) => {
+        const owner = owners[pid];
+        if (!owner) return '';
+        if (owner === me.id) return ', your AI bot';
+        return names[owner] ? `, ${names[owner]}'s AI bot` : ', AI bot';
+    };
     const seats = Array.from({ length: 4 }, (_, i) => {
         const pid = game.players[i];
         return h('li.seat', { cls: pid ? 'is-taken' : 'is-open', style: { '--seat': SEAT_COLOURS[i] } },
             h('span.pawn', { 'aria-hidden': 'true' }),
-            h('span.seat-name', { text: pid ? `${seatName(pid)}${pid === me.id ? ' (you)' : ''}${pid === game.host ? ', host' : ''}` : 'Empty stool' }),
-            host && pid && pid !== me.id
+            h('span.seat-name', { text: pid ? `${seatName(pid)}${pid === me.id ? ' (you)' : ''}${pid === game.host ? ', host' : ''}${aiNote(pid)}` : 'Empty stool' }),
+            (host || owners[pid] === me.id) && pid && pid !== me.id
                 ? h('button.btn.tiny.quiet', {
                     type: 'button', 'aria-label': `Remove ${seatName(pid)}`, text: 'Remove',
                     onclick: () => act(async () => { await api.removePlayer(gameId, pid); await refresh(); return null; }),
@@ -2168,6 +2185,18 @@ async function renderLobby() {
             type: 'button', text: 'Take a seat',
             onclick: () => act(async () => { await api.join(gameId); await refresh(); return null; }),
         }));
+    }
+    const unseated = (myAiBots ?? []).filter((b) => !game.players.includes(b.id));
+    if (isMember() && game.players.length < 4 && unseated.length) {
+        const pick = h('select', { 'aria-label': 'Which of your AI bots', id: 'aiBotPick' },
+            unseated.map((b) => h('option', { value: b.id, text: b.name })));
+        parts.push(h('div.lobby-bot', {},
+            h('label', { for: 'aiBotPick', text: 'Seat your AI bot' }),
+            pick,
+            h('button.btn', {
+                type: 'button', text: 'Add AI bot', 'aria-label': 'Seat the chosen AI bot at this table',
+                onclick: () => act(async () => { await api.addAiBot(gameId, pick.value); await refresh(); return null; }),
+            })));
     }
     if (host) {
         const select = h('select', { 'aria-label': 'Bot style', id: 'botStyle' },

@@ -59,6 +59,30 @@ class GameManager:
         self.add_player(bot_user.id, game_id)
         return bot_user.id
 
+    def add_ai_bot(self, requester_id: UUID, game_id: UUID, bot_id: UUID) -> UUID:
+        """Seat one of the requester's own AI bots (app/ai_bots.py) at a table
+        they're sitting at, before it starts. Any player at the table may
+        seat their own AI bots; nobody can seat someone else's."""
+        from app.ai_bots import is_ai_bot
+
+        game = db.get_game(game_id)
+        if game is None:
+            raise GameException("Game not found", status_code=404)
+        if requester_id not in game.players:
+            raise GameException(
+                "Take a seat at this table before you seat your AI bot",
+                status_code=403,
+            )
+        if game.status != Status.NEW:
+            raise GameException(
+                "Can only add bots to games that haven't started", status_code=409
+            )
+        bot = db.get_user_by_id(bot_id)
+        if not is_ai_bot(bot) or bot.owner_id != requester_id or bot.status != "active":
+            raise GameException("AI bot not found", status_code=404)
+        self.add_player(bot.id, game_id)
+        return bot.id
+
     def remove_player(self, requester_id: UUID, game_id: UUID, target_id: UUID):
         game = db.get_game(game_id)
         if game is None:
@@ -68,6 +92,13 @@ class GameManager:
                 "Cannot remove players from a game that has already started",
                 status_code=409,
             )
+        if requester_id != game.host and target_id in game.players:
+            # The owner of an AI bot may take it off the table too.
+            from app.ai_bots import is_ai_bot
+
+            target = db.get_user_by_id(target_id)
+            if is_ai_bot(target) and target.owner_id == requester_id:
+                requester_id = game.host
         result = db.remove_player_from_game(game_id, requester_id, target_id)
         match result:
             case "not_found":

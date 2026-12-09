@@ -1,0 +1,78 @@
+/* The AI bots page (ai-bots.html), on top of home.css. */
+
+.how { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.small { color: var(--whitewash-dim); font-size: 14px; margin-top: 8px; }
+code, .cmd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+.cmd {
+    margin: 6px 0 0;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.35);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.row-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.row-form label { font-weight: 700; }
+main input, main select {
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 2px solid var(--aegean-ink);
+    border-radius: 6px;
+    background: var(--stock);
+    color: #1c1d22;
+    font: 600 15px/1.2 var(--ui);
+}
+main input[type="checkbox"] { min-height: 0; width: 20px; height: 20px; }
+main input:focus-visible, main select:focus-visible, main button:focus-visible {
+    outline: 3px solid var(--kumquat);
+    outline-offset: 2px;
+}
+.row-form input[type="text"], .row-form input:not([type]) { flex: 1 1 180px; min-width: 0; }
+
+.bot-list { display: grid; gap: 12px; }
+.bot-list > li { display: grid !important; gap: 10px; justify-content: stretch !important; }
+.bot-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.bot-name { font: 700 18px/1.2 var(--display); overflow-wrap: anywhere; }
+
+.token-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.token-list li {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    padding: 8px 10px !important;
+    border-style: solid !important;
+}
+.token-info { display: grid; gap: 2px; min-width: 0; }
+.token-name { font-weight: 700; overflow-wrap: anywhere; }
+.token-meta { color: var(--whitewash-dim); font-size: 13px; overflow-wrap: anywhere; }
+.token-list li.is-dead { opacity: 0.75; }
+
+fieldset.token-form {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    display: grid;
+    gap: 10px;
+}
+fieldset.token-form legend { font-weight: 700; padding: 0 4px; }
+.scope { display: flex; gap: 8px; align-items: flex-start; }
+.scope span { font-size: 14px; }
+
+.new-token {
+    padding: 12px;
+    border-radius: 8px;
+    border: 2px solid var(--kumquat);
+    background: rgba(240, 138, 36, 0.14);
+    display: grid;
+    gap: 8px;
+}
+.new-token code { display: block; padding: 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.35); overflow-wrap: anywhere; }
+
+main button.danger { background: var(--danger); color: #fff; border-color: #7d1f15; box-shadow: 0 3px 0 #7d1f15; }
+main button.danger:hover:not([disabled]) { background: #d64534; }
+main button.quiet { background: transparent; color: var(--whitewash); border-color: var(--line); box-shadow: none; }
+main button.quiet:hover:not([disabled]) { background: rgba(0, 0, 0, 0.25); }

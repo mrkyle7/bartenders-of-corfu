@@ -50,6 +50,8 @@ class User:
         self.google_id: Optional[str] = None
         self.email_verified_at: Optional[str] = None
         self.managed_by: Optional[UUID] = None
+        # An AI bot (bot_strategy "ai"): the player who made it (app/ai_bots.py).
+        self.owner_id: Optional[UUID] = None
 
     @classmethod
     def new_bot(cls, username: str, strategy: str) -> "User":
@@ -72,6 +74,7 @@ class User:
         user.google_id = None
         user.email_verified_at = None
         user.managed_by = None
+        user.owner_id = None
         return user
 
     @classmethod
@@ -195,6 +198,9 @@ class User:
         }
         if self.is_bot and self.bot_strategy:
             result["bot_strategy"] = self.bot_strategy
+        if self.is_bot and getattr(self, "owner_id", None):
+            # An AI bot: whose it is, so tables can say so.
+            result["owner_id"] = str(self.owner_id)
 
         if include_sensitive:
             result["is_admin"] = self.is_admin
@@ -240,6 +246,7 @@ class User:
         user.google_id = data.get("google_id")
         user.email_verified_at = data.get("email_verified_at")
         user.managed_by = UUID(data["managed_by"]) if data.get("managed_by") else None
+        user.owner_id = UUID(data["owner_id"]) if data.get("owner_id") else None
 
         password_hash = data.get("password_hash")
         if password_hash:

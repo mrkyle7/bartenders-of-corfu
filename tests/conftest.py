@@ -32,6 +32,7 @@ _SUPABASE_DEPENDENT_FILES = {
     "test_family_bdd.py",
     "test_game_manager.py",
     "test_game_actions_bdd.py",
+    "test_ai_bots_bdd.py",
 }
 
 SUPABASE_AVAILABLE = False

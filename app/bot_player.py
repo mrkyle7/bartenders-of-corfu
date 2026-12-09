@@ -8,6 +8,7 @@ picks a strategy, computes valid actions, and executes them via GameManager
 import logging
 from uuid import UUID
 
+from app.ai_bots import AI_STRATEGY
 from app.db import db
 from app.game import Game, GameException
 from app.GameState import drawable_in_bag
@@ -48,7 +49,11 @@ def _get_strategy(strategy_name: str) -> Strategy:
 
 
 def get_bot_ids_for_game(player_ids: set[UUID]) -> dict[UUID, str]:
-    """Return {bot_id: strategy_name} for all bot players in the game."""
+    """Return {bot_id: strategy_name} for all bot players in the game.
+
+    AI bots (app/ai_bots.py) are in it with strategy ``"ai"``: the server
+    doesn't play their turns, but they agree to undo requests like the
+    other bots, so they never hold a table up."""
     bots = db.get_bot_users_by_ids(player_ids)
     return {bot.id: (bot.bot_strategy or "random") for bot in bots}
 
@@ -90,6 +95,9 @@ def process_bot_turns(game_manager, game_id: UUID) -> None:
             continue
 
         strategy_name = bot_map[current_player]
+        if strategy_name == AI_STRATEGY:
+            # An AI bot: its AI plays its turns through the MCP server.
+            return
         strategy = _get_strategy(strategy_name)
 
         logger.info(

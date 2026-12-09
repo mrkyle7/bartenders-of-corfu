@@ -29,6 +29,8 @@ function showLogin() {
     if (adminLink) adminLink.classList.add('hidden');
     const profileLink = document.getElementById('profileLink');
     if (profileLink) profileLink.classList.add('hidden');
+    const aiBotsLink = document.getElementById('aiBotsLink');
+    if (aiBotsLink) aiBotsLink.classList.add('hidden');
 }
 
 function setUser(u) {
@@ -39,6 +41,8 @@ function setUser(u) {
     document.getElementById('logoutLink').classList.remove('hidden');
     const profileLink = document.getElementById('profileLink');
     if (profileLink) profileLink.classList.remove('hidden');
+    const aiBotsLink = document.getElementById('aiBotsLink');
+    if (aiBotsLink) aiBotsLink.classList.remove('hidden');
     const adminLink = document.getElementById('adminLink');
     if (adminLink) {
         if (u.is_admin) {

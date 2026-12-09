@@ -51,6 +51,8 @@ export const api = {
 
     join: (id) => post(`/v1/games/${id}/join`),
     addBot: (id, strategy) => post(`/v1/games/${id}/add-bot`, { strategy }),
+    myAiBots: () => get('/v1/ai-bots'),
+    addAiBot: (id, botId) => post(`/v1/games/${id}/add-ai-bot`, { bot_id: botId }),
     removePlayer: (id, playerId) => del(`/v1/games/${id}/players/${playerId}`),
     setModes: (id, modes) => patch(`/v1/games/${id}/modes`, { game_modes: modes }),
     start: (id) => post(`/v1/games/${id}/start`),

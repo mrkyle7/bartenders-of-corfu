@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI bots · Bartenders of Corfu</title>
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    <meta name="theme-color" content="#2b1a0f">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="no-referrer">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bitter:ital,wght@0,500;0,700;0,800;1,500&family=Figtree:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="/static/css/home.css">
+    <link rel="stylesheet" href="/static/css/ai-bots.css">
+    <script type="module" src="/static/ai-bots.js"></script>
+</head>
+
+<body>
+    <div class="topline">
+        <a class="site-home" href="/" aria-label="Back to Bartenders of Corfu">&larr; Bartenders of Corfu</a>
+    </div>
+    <main>
+        <section class="sign" aria-labelledby="pageTitle">
+            <p class="sign-over">Taverna Corfu</p>
+            <h1 id="pageTitle">AI bots</h1>
+            <p class="sign-lead">Make a bot that an AI plays for you, then seat it at your tables and play
+                alongside it. The bot is yours: only you can seat it, and it only plays the games it&rsquo;s
+                seated in.</p>
+        </section>
+
+        <p id="pageError" role="alert" aria-live="assertive" class="hidden error-msg"></p>
+
+        <section class="game-section" aria-labelledby="howTitle">
+            <h2 id="howTitle">How it works</h2>
+            <ol class="how">
+                <li>Make a bot below and give it a name.</li>
+                <li>Make a token for it. The token lets an AI play as that bot (and nothing else), so keep it
+                    secret like a password. You&rsquo;ll see it once.</li>
+                <li>Add this game&rsquo;s MCP server to your AI with the token, for example in Claude Code:
+                    <pre class="cmd" id="exampleCmd"></pre>
+                </li>
+                <li>Seat the bot at a table from the table&rsquo;s lobby, open the bar, and ask your AI to play
+                    its turns.</li>
+            </ol>
+            <p class="small">MCP server: <code id="mcpUrl"></code></p>
+        </section>
+
+        <section class="game-section" aria-labelledby="makeTitle">
+            <h2 id="makeTitle">Make a bot</h2>
+            <form id="newBotForm" class="row-form">
+                <label for="newBotName">Bot name</label>
+                <input id="newBotName" name="name" required minlength="3" maxlength="50" autocomplete="off"
+                    pattern="[A-Za-z0-9 _\-]+" aria-describedby="newBotHelp">
+                <button type="submit" aria-label="Make this AI bot">Make bot</button>
+            </form>
+            <p id="newBotHelp" class="small">3 to 50 letters, numbers, spaces, hyphens or underscores. Other
+                players see this name at the table.</p>
+        </section>
+
+        <section class="game-section" aria-labelledby="botsTitle">
+            <h2 id="botsTitle">Your bots</h2>
+            <p id="botsEmpty" class="small hidden">You haven&rsquo;t made any AI bots yet.</p>
+            <ul id="botList" class="bot-list" aria-live="polite"></ul>
+        </section>
+    </main>
+</body>
+
+</html>

@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from uuid import UUID
 from fastapi import BackgroundTasks, FastAPI, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from app.gameManager import GameManager
 from app.game import GameException, Status
@@ -20,7 +20,10 @@ from app import email_verification
 from app import google_sign_in
 from app import activity
 from app import family
+from app import ai_bots
+from app.mcp_server import McpServer
 from app.auth_cookie import clear_auth_cookie, set_auth_cookie
+from app.valid_actions_view import valid_actions_view
 from starlette.middleware.base import BaseHTTPMiddleware
 from pydantic import BaseModel
 import traceback
@@ -594,6 +597,194 @@ async def remove_player(game_id: str, player_id: str, request: Request):
         return JSONResponse(
             status_code=500, content={"error": "Failed to remove player"}
         )
+
+
+# ─── AI bots and the MCP server (app/ai_bots.py, app/mcp_server.py) ─────────
+
+
+def _ai_owner(request: Request):
+    """(user, None) for the signed-in, active account, or (None, error)."""
+    token_user, err = _require_auth(request)
+    if err:
+        return None, err
+    user = userManager.get_user(token_user.id)
+    if not user or user.status != "active":
+        return None, JSONResponse(status_code=401, content={"error": "Sign in first."})
+    return user, None
+
+
+def _ai_bot_error(e: ai_bots.AiBotError) -> JSONResponse:
+    return JSONResponse(status_code=e.status_code, content={"error": str(e)})
+
+
+@app.get("/ai-bots")
+async def ai_bots_page():
+    """The page where players make AI bots and their tokens."""
+    return FileResponse("static/ai-bots.html")
+
+
+@app.get("/v1/ai-bots")
+async def list_ai_bots(request: Request):
+    """Your AI bots, each with its tokens (never the tokens themselves), and
+    the scopes and expiry choices a token can have."""
+    user, err = _ai_owner(request)
+    if err:
+        return err
+    return JSONResponse(
+        content={
+            "bots": ai_bots.list_bots(user, db),
+            "scopes": ai_bots.SCOPES,
+            "default_scopes": list(ai_bots.DEFAULT_SCOPES),
+            "expiry_days": list(ai_bots.EXPIRY_CHOICES),
+            "default_expiry_days": ai_bots.DEFAULT_EXPIRY_DAYS,
+            "max_bots": ai_bots.MAX_AI_BOTS,
+        }
+    )
+
+
+class NewAiBot(BaseModel):
+    name: str
+
+
+@app.post("/v1/ai-bots")
+async def new_ai_bot(body: NewAiBot, request: Request):
+    user, err = _ai_owner(request)
+    if err:
+        return err
+    try:
+        bot = ai_bots.make_bot(user, body.name, db)
+    except ai_bots.AiBotError as e:
+        return _ai_bot_error(e)
+    logger.info("%s made AI bot %s", user.username, bot["id"])
+    return JSONResponse(status_code=201, content=bot)
+
+
+@app.delete("/v1/ai-bots/{bot_id}")
+async def retire_ai_bot(bot_id: str, request: Request):
+    """Retire an AI bot: its tokens stop working; old games keep its name."""
+    user, err = _ai_owner(request)
+    if err:
+        return err
+    try:
+        ai_bots.retire_bot(user, bot_id, db)
+    except ai_bots.AiBotError as e:
+        return _ai_bot_error(e)
+    logger.info("%s retired AI bot %s", user.username, bot_id)
+    return JSONResponse(content={"ok": True})
+
+
+class NewAccessToken(BaseModel):
+    name: str
+    scopes: Optional[List[str]] = None
+    # Days the token lasts (one of ai_bots.EXPIRY_CHOICES); null = never.
+    expires_in_days: Optional[int] = ai_bots.DEFAULT_EXPIRY_DAYS
+
+
+@app.post("/v1/ai-bots/{bot_id}/tokens")
+async def new_access_token(bot_id: str, body: NewAccessToken, request: Request):
+    """Make a personal access token for one of your AI bots. The token itself
+    is in this answer only (``token``): it's never shown again."""
+    user, err = _ai_owner(request)
+    if err:
+        return err
+    try:
+        view, raw = ai_bots.make_token(
+            user, bot_id, body.name, body.scopes, body.expires_in_days, db
+        )
+    except ai_bots.AiBotError as e:
+        return _ai_bot_error(e)
+    logger.info("%s made a token for AI bot %s", user.username, bot_id)
+    response = JSONResponse(status_code=201, content={**view, "token": raw})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.delete("/v1/ai-bots/{bot_id}/tokens/{token_id}")
+async def revoke_access_token(bot_id: str, token_id: str, request: Request):
+    user, err = _ai_owner(request)
+    if err:
+        return err
+    try:
+        ai_bots.revoke_token(user, bot_id, token_id, db)
+    except ai_bots.AiBotError as e:
+        return _ai_bot_error(e)
+    logger.info("%s revoked a token of AI bot %s", user.username, bot_id)
+    return JSONResponse(content={"ok": True})
+
+
+class AddAiBotRequest(BaseModel):
+    bot_id: str
+
+
+@app.post("/v1/games/{game_id}/add-ai-bot")
+async def add_ai_bot(game_id: str, body: AddAiBotRequest, request: Request):
+    """Seat one of your own AI bots at a table you're sitting at."""
+    token_user, err = _require_auth(request)
+    if err:
+        return err
+    try:
+        bot_id = gameManager.add_ai_bot(token_user.id, UUID(game_id), UUID(body.bot_id))
+    except GameException as e:
+        return JSONResponse(status_code=e.status_code, content={"error": str(e)})
+    except ValueError:
+        return JSONResponse(status_code=404, content={"error": "Not found"})
+    except Exception:
+        logger.exception("Error seating AI bot")
+        return JSONResponse(status_code=500, content={"error": "Failed to add bot"})
+    logger.info("%s seated AI bot %s in game %s", token_user.username, bot_id, game_id)
+    return JSONResponse(content={"message": "Bot added", "bot_id": str(bot_id)})
+
+
+_mcp = McpServer(
+    gameManager, db, after_action=lambda gid, old: _notify_after_action(gid, old)
+)
+
+
+def _mcp_unauthorised() -> JSONResponse:
+    return JSONResponse(
+        status_code=401,
+        content={
+            "error": "A personal access token is required: Authorization: Bearer <token>"
+        },
+        headers={
+            "WWW-Authenticate": 'Bearer realm="bartenders-mcp", error="invalid_token"'
+        },
+    )
+
+
+@app.post("/mcp")
+async def mcp_endpoint(request: Request):
+    """The MCP server (Streamable HTTP, stateless, JSON answers): an AI plays
+    as one AI bot, named by the personal access token it sends."""
+    header = request.headers.get("authorization") or ""
+    scheme, _, raw = header.partition(" ")
+    if scheme.lower() != "bearer" or not raw.strip():
+        return _mcp_unauthorised()
+    principal = ai_bots.authenticate(raw.strip(), db)
+    if principal is None:
+        return _mcp_unauthorised()
+    try:
+        message = await request.json()
+    except Exception:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32700, "message": "Parse error"},
+            },
+        )
+    answer = await _mcp.handle(message, principal)
+    if answer is None:
+        return Response(status_code=202)
+    return JSONResponse(content=answer)
+
+
+@app.get("/mcp")
+@app.delete("/mcp")
+async def mcp_no_stream():
+    """No server-sent event stream or sessions here: POST only."""
+    return Response(status_code=405, headers={"Allow": "POST"})
 
 
 @app.get("/v1/users")
@@ -1814,71 +2005,8 @@ async def get_valid_actions(game_id: str, request: Request):
     token_user, game, err = _game_action_precheck(game_id, request)
     if err:
         return err
-
-    actions: list[dict] = []
-    can_end_turn = False
-    available_types: dict[str, dict] = {}
-    main_action_taken = False
-    free_actions_left: list[str] = []
-
     try:
-        if game.status == Status.STARTED and game.game_state is not None:
-            # Imported here so api module load doesn't pull in playtesting eagerly.
-            from playtesting.valid_actions import get_valid_actions as _vactions
-            from app.actions import _available_free_actions, can_end_turn as _can_end
-
-            gs = game.game_state
-            raw = _vactions(gs, token_user.id)
-            for a in raw:
-                actions.append(
-                    {
-                        "action_type": a.action_type,
-                        "params": a.params,
-                        "is_free": a.is_free,
-                        "description": a.description,
-                    }
-                )
-
-            # Summarise — for each action_type present, whether it is available
-            # as a free action this turn. Bots/UI can treat this as the source
-            # of truth for enabling action-bar buttons.
-            for a in actions:
-                t = a["action_type"]
-                # If we've seen this type already, prefer is_free=True only when
-                # any instance is free (free trumps main for UX colouring).
-                existing = available_types.get(t)
-                if existing is None:
-                    available_types[t] = {"is_free": a["is_free"]}
-                elif a["is_free"] and not existing["is_free"]:
-                    existing["is_free"] = True
-
-            # End-turn legality mirrors actions.end_turn — main taken AND at
-            # least one free action remaining that could still be used.
-            ps = gs.player_states.get(token_user.id)
-            if (
-                gs.player_turn == token_user.id
-                and ps is not None
-                and not ps.is_eliminated
-            ):
-                main_action_taken = gs.main_action_taken_this_turn
-                free_actions_left = sorted(
-                    _available_free_actions(
-                        gs, ps, gs.free_actions_used_this_turn, usable_only=True
-                    )
-                )
-                can_end_turn = _can_end(gs, ps)
-        return JSONResponse(
-            content={
-                "actions": actions,
-                "available_types": available_types,
-                "can_end_turn": can_end_turn,
-                # Your turn: whether the main action is spent, and the free
-                # actions you could still use (claim_card, refresh_ability_row,
-                # and any granted by your free-action cards).
-                "main_action_taken": main_action_taken,
-                "free_actions_left": free_actions_left,
-            }
-        )
+        return JSONResponse(content=valid_actions_view(game, token_user.id))
     except Exception:
         logger.exception("Failed to compute valid actions for game %s", game_id)
         return JSONResponse(
