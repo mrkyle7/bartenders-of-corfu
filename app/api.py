@@ -291,6 +291,12 @@ async def health():
     return JSONResponse(content={"isAvailable": True})
 
 
+@app.get("/version")
+async def version():
+    """The running version (build date and commit), for the page footers."""
+    return JSONResponse(content={"version": os.getenv("APP_VERSION") or "dev"})
+
+
 @app.get("/vapid-public-key")
 async def vapid_public_key():
     key = push.get_public_key()

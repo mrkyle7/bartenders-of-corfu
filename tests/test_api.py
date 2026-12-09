@@ -22,6 +22,13 @@ class TestAPI(unittest.TestCase):
         self.test_game = None
         self.jwt_token = None
 
+    def test_version_endpoint(self):
+        """The footer's version: what CI built, or "dev" locally."""
+        response = self.client.get("/version")
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response.json()["version"], str)
+        self.assertTrue(response.json()["version"])
+
     def test_health_endpoint(self):
         """Test the health check endpoint."""
         response = self.client.get("/health")

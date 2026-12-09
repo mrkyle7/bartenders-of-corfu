@@ -71,7 +71,8 @@ jobs:
       - name: Build and Push Docker Image
         run: |
           IMAGE_URI=$REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/$IMAGE_NAME:${{ github.sha }}
-          docker build -t $IMAGE_URI .
+          APP_VERSION="$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
+          docker build --build-arg APP_VERSION="$APP_VERSION" -t $IMAGE_URI .
           docker push $IMAGE_URI
 
   deploy:
