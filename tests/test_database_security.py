@@ -40,15 +40,26 @@ def _statements(sql: str) -> list[str]:
     return [" ".join(s.split()) for s in sql.split(";") if s.strip()]
 
 
+# A table name, optionally schema-qualified and quoted: users, public.users,
+# "users", oauth.artifacts.
+_TABLE_NAME = r'((?:"?\w+"?\.)?"?\w+"?)'
+
+
+def _table(name: str) -> str:
+    """users, public.users and "users" are all users; oauth.artifacts stays."""
+    name = name.replace('"', "").lower()
+    return name.removeprefix("public.")
+
+
 def _created_tables() -> set[str]:
     tables = set()
     for _, sql in _migrations():
         for m in re.finditer(
-            r"create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?\"?(\w+)\"?",
+            rf"create\s+table\s+(?:if\s+not\s+exists\s+)?{_TABLE_NAME}",
             sql,
             re.IGNORECASE,
         ):
-            tables.add(m.group(1).lower())
+            tables.add(_table(m.group(1)))
     return tables
 
 
@@ -63,11 +74,11 @@ def test_every_table_gets_row_level_security():
     secured = set()
     for _, sql in _migrations():
         for m in re.finditer(
-            r"alter\s+table\s+(?:only\s+)?(?:public\.)?\"?(\w+)\"?\s+enable\s+row\s+level\s+security",
+            rf"alter\s+table\s+(?:only\s+)?{_TABLE_NAME}\s+enable\s+row\s+level\s+security",
             sql,
             re.IGNORECASE,
         ):
-            secured.add(m.group(1).lower())
+            secured.add(_table(m.group(1)))
     missing = _created_tables() - secured
     assert not missing, f"tables without row level security: {sorted(missing)}"
 
@@ -114,6 +125,40 @@ def test_no_security_definer_functions():
         assert not re.search(r"security\s+definer", sql, re.IGNORECASE), (
             f"{name} makes a security definer function"
         )
+
+
+# The auth service's own login (supabase/migrations/20261210000001_oauth_storage.sql).
+OAUTH_ROLE = "oauth_server"
+OAUTH_TABLE = "oauth.artifacts"
+
+
+def test_the_oauth_role_reaches_only_its_own_table():
+    allowed = [
+        re.compile(rf"^create\s+role\s+{OAUTH_ROLE}\s+login\s+noinherit$", re.I),
+        re.compile(rf"^grant\s+{OAUTH_ROLE}\s+to\s+postgres$", re.I),
+        re.compile(rf"^create\s+schema\s+oauth\s+authorization\s+{OAUTH_ROLE}$", re.I),
+        re.compile(
+            rf"^alter\s+table\s+{re.escape(OAUTH_TABLE)}\s+owner\s+to\s+{OAUTH_ROLE}$",
+            re.I,
+        ),
+    ]
+    seen = 0
+    for name, sql in _migrations():
+        for stmt in _statements(sql):
+            if not re.search(rf"\b{OAUTH_ROLE}\b", stmt, re.I):
+                continue
+            seen += 1
+            assert any(a.match(stmt) for a in allowed), (
+                f"{name} gives {OAUTH_ROLE} more than its own table: {stmt}"
+            )
+    assert seen == len(allowed)
+
+
+def test_the_oauth_table_is_out_of_the_rest_api():
+    # Supabase's REST API serves only the public schema: the table stays in
+    # its own, with row level security on.
+    assert OAUTH_TABLE in _created_tables()
+    assert "artifacts" not in _created_tables()
 
 
 # ── The real database ──────────────────────────────────────────
