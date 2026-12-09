@@ -214,6 +214,14 @@ rule TakeIngredients {
     -- All ingredients in a batch must be assigned (PlaceIngredientInCup,
     -- DrinkIngredient, or DrawSpecialIngredient) — no ingredient may be held
     -- undecided or returned to the bag mid-turn.
+    -- Ingredients drawn with DrawFromBag are all assigned in the next batch
+    -- (source = pending). A pending assignment that names an ingredient is
+    -- applied to a drawn ingredient of that name, whatever order the
+    -- assignments are listed in, and each drawn token is used once. Naming an
+    -- ingredient that was not drawn, or naming one more times than it was
+    -- drawn, rejects the whole batch with nothing changed. A pending
+    -- assignment that names no ingredient takes the drawn ingredients the
+    -- named ones leave, in the order they were drawn.
     -- The system tracks ingredients_taken_this_turn in game state across batches.
     -- The turn does NOT advance until the cumulative total reaches take_count.
     -- While a batch is in progress (ingredients_taken_this_turn > 0), no other

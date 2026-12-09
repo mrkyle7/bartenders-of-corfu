@@ -86,7 +86,10 @@ Taking ingredients is built by the AI: `take_ingredients` with
 `{"assignments": [{"source": "display"|"specials"|"pending", "ingredient",
 "display_index", "disposition": "cup"|"drink", "cup_index"}]}`, or
 `draw_from_bag {count}` then place each drawn ingredient with
-`source: "pending"`. The server's `instructions` explain this to the AI.
+`source: "pending"` and its `ingredient` name. Each pending assignment is
+applied to the drawn ingredient it names, in any order; naming one that
+wasn't drawn (or more times than it was drawn) is rejected with nothing
+changed. A pending assignment with no name takes what's left, in draw order. The server's `instructions` explain this to the AI.
 
 ## Tests
 

@@ -779,6 +779,53 @@ def draw_from_bag(
     return gs, payload
 
 
+def _match_pending_assignments(
+    gs: GameState, assignments: list[dict]
+) -> dict[int, int]:
+    """Pair each source="pending" assignment with the drawn ingredient it names.
+
+    Returns {assignment index: index in gs.bag_draw_pending}. An assignment
+    that names an ingredient gets a drawn one of that name, whatever order
+    the assignments are listed in; one drawn token is never used twice. An
+    assignment with no ingredient named (the bots send these) gets the
+    drawn ingredients left over, in the order they were drawn. Raises before
+    anything is changed if a name wasn't drawn, or is used more times than
+    it was drawn.
+    """
+    pending = [n for n, a in enumerate(assignments) if a.get("source") == "pending"]
+    if not pending:
+        return {}
+    if len(pending) > len(gs.bag_draw_pending):
+        raise GameException("No pending bag ingredient to assign.", status_code=400)
+    free = list(range(len(gs.bag_draw_pending)))
+    slots: dict[int, int] = {}
+    for n in pending:
+        raw_name = assignments[n].get("ingredient")
+        if not raw_name:
+            continue
+        try:
+            wanted = Ingredient[raw_name]
+        except (KeyError, TypeError):
+            raise GameException(f"Unknown ingredient: {raw_name}", status_code=400)
+        slot = next((i for i in free if gs.bag_draw_pending[i] == wanted), None)
+        if slot is None:
+            drawn = ", ".join(i.name for i in gs.bag_draw_pending)
+            if wanted in gs.bag_draw_pending:
+                msg = (
+                    f"{raw_name} is named by more pending assignments than "
+                    f"were drawn (drawn: {drawn})"
+                )
+            else:
+                msg = f"{raw_name} was not drawn from the bag (drawn: {drawn})"
+            raise GameException(msg, status_code=400)
+        free.remove(slot)
+        slots[n] = slot
+    for n in pending:
+        if n not in slots:
+            slots[n] = free.pop(0)
+    return slots
+
+
 def take_ingredients(
     gs: GameState,
     player_id: UUID,
@@ -860,10 +907,12 @@ def take_ingredients(
             status_code=400,
         )
 
+    pending_slots = _match_pending_assignments(gs, assignments)
+
     taken_records: list[dict] = []
     drunk_this_batch: list[Ingredient] = []
 
-    for asn in assignments:
+    for n, asn in enumerate(assignments):
         raw_name = asn.get("ingredient", "")
         source = asn.get("source", "bag")
         disposition = asn.get("disposition", "drink")
@@ -890,13 +939,11 @@ def take_ingredients(
             gs.open_display.pop(slot)
             face = gs.display_specials.pop(slot)
         elif source == "pending":
-            # Use the next ingredient from the pending draw (already removed from bag)
-            if not gs.bag_draw_pending:
-                raise GameException(
-                    "No pending bag ingredient to assign.", status_code=400
-                )
-            ingredient = gs.bag_draw_pending.pop(0)
-            face = gs.bag_draw_pending_specials.pop(0)
+            # The drawn ingredient this assignment names (already out of the bag),
+            # matched by _match_pending_assignments before anything changed.
+            slot = pending_slots[n]
+            ingredient = gs.bag_draw_pending[slot]
+            face = gs.bag_draw_pending_specials[slot]
             raw_name = ingredient.name
         elif source == "specials":
             try:
@@ -978,6 +1025,11 @@ def take_ingredients(
             raise GameException(f"Unknown disposition: {disposition}", status_code=400)
 
         taken_records.append(record)
+
+    if pending_slots:
+        # Every pending ingredient was placed in this call (checked above).
+        gs.bag_draw_pending = []
+        gs.bag_draw_pending_specials = []
 
     # Accumulate batch progress
     gs.ingredients_taken_this_turn += len(assignments)
