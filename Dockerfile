@@ -32,6 +32,8 @@ COPY playtesting ./playtesting
 # (ml.mcts, ml.evaluator, ml.lookahead) pull only app/playtesting + stdlib, so
 # this is safe under UV_NO_DEV=1 (no numpy/gymnasium needed).
 COPY ml ./ml
+# The rulebook: the MCP server's get_rules tool reads it (app/mcp_server.py).
+COPY ["Game Rules.md", "./"]
 
 EXPOSE 8080
 

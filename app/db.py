@@ -34,6 +34,7 @@ class Db:
         "google_id",
         "email_verified_at",
         "managed_by",
+        "owner_id",
     )
 
     @staticmethod
@@ -60,6 +61,7 @@ class Db:
                 "google_id": row.get("google_id"),
                 "email_verified_at": row.get("email_verified_at"),
                 "managed_by": row.get("managed_by"),
+                "owner_id": row.get("owner_id"),
             }
         )
 
@@ -84,6 +86,8 @@ class Db:
             row["email_verified_at"] = user.email_verified_at
         if getattr(user, "managed_by", None):
             row["managed_by"] = str(user.managed_by)
+        if getattr(user, "owner_id", None):
+            row["owner_id"] = str(user.owner_id)
         response = self.supabase.table("users").insert(row).execute()
         return len(response.data) == 1
 
@@ -144,6 +148,102 @@ class Db:
         if len(response.data) >= 1:
             return self._row_to_user(response.data[0])
         return None
+
+    # --- AI bots and their personal access tokens (app/ai_bots.py) ---
+
+    _TOKEN_COLUMNS = (
+        "id",
+        "bot_id",
+        "owner_id",
+        "name",
+        "token_hash",
+        "token_prefix",
+        "scopes",
+        "created_at",
+        "expires_at",
+        "last_used_at",
+        "revoked_at",
+    )
+
+    def get_ai_bots_by_owner(self, owner_id: UUID) -> list[User]:
+        """The AI bots a player made, newest first (retired ones too)."""
+        response = (
+            self.supabase.table("users")
+            .select(*self._USER_COLUMNS)
+            .eq("owner_id", str(owner_id))
+            .eq("is_bot", True)
+            .order("created_at", desc=True)
+            .execute()
+        )
+        return [self._row_to_user(row) for row in response.data]
+
+    def retire_ai_bot(self, bot_id: UUID, owner_id: UUID) -> bool:
+        """Retire an AI bot: it keeps its place in old games but can't play."""
+        response = (
+            self.supabase.table("users")
+            .update(
+                {
+                    "status": "deactivated",
+                    "deactivated_at": self._now(),
+                    "deactivated_by": str(owner_id),
+                }
+            )
+            .eq("id", str(bot_id))
+            .eq("owner_id", str(owner_id))
+            .execute()
+        )
+        return len(response.data) == 1
+
+    def add_access_token(self, row: dict) -> None:
+        self.supabase.table("personal_access_tokens").insert(row).execute()
+
+    def get_access_token_by_hash(self, token_hash: str) -> dict | None:
+        response = (
+            self.supabase.table("personal_access_tokens")
+            .select(*self._TOKEN_COLUMNS)
+            .eq("token_hash", token_hash)
+            .limit(1)
+            .execute()
+        )
+        return response.data[0] if response.data else None
+
+    def get_access_tokens_by_bot(self, bot_id: UUID) -> list[dict]:
+        response = (
+            self.supabase.table("personal_access_tokens")
+            .select(*self._TOKEN_COLUMNS)
+            .eq("bot_id", str(bot_id))
+            .order("created_at", desc=True)
+            .execute()
+        )
+        return response.data
+
+    def revoke_access_token(self, token_id: UUID, bot_id: UUID) -> bool:
+        response = (
+            self.supabase.table("personal_access_tokens")
+            .update({"revoked_at": self._now()})
+            .eq("id", str(token_id))
+            .eq("bot_id", str(bot_id))
+            .is_("revoked_at", "null")
+            .execute()
+        )
+        return len(response.data) == 1
+
+    def revoke_access_tokens_for_bot(self, bot_id: UUID) -> None:
+        (
+            self.supabase.table("personal_access_tokens")
+            .update({"revoked_at": self._now()})
+            .eq("bot_id", str(bot_id))
+            .is_("revoked_at", "null")
+            .execute()
+        )
+
+    def touch_access_token(self, token_id: UUID) -> None:
+        (
+            self.supabase.table("personal_access_tokens")
+            .update({"last_used_at": self._now()})
+            .eq("id", str(token_id))
+            .execute()
+        )
 
     def get_bot_users_by_ids(self, ids: set[UUID]) -> list[User]:
         """Return only bot users from the given IDs."""
