@@ -72,14 +72,23 @@ they always did either way.
    `oauth_grant`): still there, for the same player and agent. Disconnect
    works at once.
 4. **The bot and its owner**, as for a personal access token.
-5. **Rate limits** per minute (in memory, per instance): 120 per grant, 1200
+5. **The Poppy session** (`app/poppy_sessions.py`, table `poppy_sessions`):
+   there's no end-session request, so a session (agent, `sid`, agent's user)
+   starts with its first request, for the player whose token came with it,
+   and ends after 24 hours idle or when it arrives with another player's
+   token. Ended: 400 `session_ended`, remembered 7 days, then the hourly
+   cleanup deletes it. Only a hash of the three values is stored; each
+   instance caches a minute and writes `last_used_at` at most every 10
+   minutes. Deleted with the player's account. If it can't be read: 503.
+6. **Rate limits** per minute (in memory, per instance): 120 per grant, 1200
    per agent, 120 per Poppy session, 300 per player.
 
 | Answer | When |
 | --- | --- |
-| 401, `WWW-Authenticate: Bearer ... resource_metadata="https://bartenders.cheetahmoongames.com/.well-known/oauth-protected-resource/mcp"` (plus `scope` when there's no token) | no token, or a bad, expired or disconnected one |
+| 401, `WWW-Authenticate: Bearer ... resource_metadata="https://bartenders.cheetahmoongames.com/.well-known/oauth-protected-resource/mcp"` (with no token: no `error`, and `scope` naming what the call needs: the tool's scope for a `tools/call`, else `games:read`) | no token, or a bad, expired or disconnected one |
 | 400 `{"error": "invalid_session"}` | a missing or bad Poppy session |
-| 400 `{"error": "version_unsupported"}` | a session without `Poppy-Version: 1.0` |
+| 400 `{"error": "version_unsupported"}` | a session without `Poppy-Version: 1.x` |
+| 400 `{"error": "session_ended"}` | a Poppy session idle for a day, or used with another player's token |
 | 403 `{"error": "insufficient_scope"}`, `WWW-Authenticate` naming the scope | a tool the token's scopes don't cover (a personal access token still gets a tool error) |
 | 429 with `Retry-After` | over a rate limit |
 

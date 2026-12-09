@@ -28,6 +28,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import re
 import threading
 import time
 from dataclasses import dataclass
@@ -38,7 +39,8 @@ from jwt.algorithms import ECAlgorithm, RSAPSSAlgorithm
 
 from app import safe_fetch
 
-SUPPORTED_VERSIONS = ("1.0",)
+# Poppy-Version: any 1.x (3.4); missing or anything else is version_unsupported.
+SUPPORTED_VERSION = re.compile(r"^1\.\d{1,3}$")
 IAT_WINDOW_S = 60
 MAX_DELEGATION_S = 24 * 60 * 60
 METADATA_TTL_S = 300
@@ -163,7 +165,7 @@ class SessionVerifier:
         access_token: str | None,
         token_client_id: str | None,
     ) -> Session:
-        if version not in SUPPORTED_VERSIONS:
+        if not isinstance(version, str) or not SUPPORTED_VERSION.match(version.strip()):
             raise SessionError("version_unsupported")
         if not header or len(header) > 16_384:
             raise SessionError()
