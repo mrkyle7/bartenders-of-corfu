@@ -70,6 +70,23 @@ card in `get_game` carries `cost_text` (what your bladder must hold) and
 - Holding more than your capacity wets you out. The wee result reports
   `bladder_capacity`, `toilet_tokens_left` and `new_drunk_level`.
 
+## Orders and reserving
+
+- Order bonuses do **not** need a reservation. Sell a drink that matches any
+  order in the orders row and you get its **full bonus**, reserved or not.
+  Serving is automatic: a matching sale always serves one order (at most one
+  per glass; selling both glasses can serve two).
+- Reserving (a free action, once a turn) takes one order off the row for you
+  alone (a new one is dealt), so rivals can't serve it. It is not a promise:
+  you never have to make it, and it doesn't block any other bonus.
+- The only limits: you hold **one reserved order at a time**, so you can't
+  reserve another until it is served; and it stays until served (clearing the
+  orders row doesn't touch it, being eliminated discards it).
+- Which order a sale serves: if the glass matches your reserved order, that
+  one is served (even if a row order also matches); otherwise the first
+  matching order in the row. The sale result's `order` says which.
+- Order bonuses are never doubled and get no specialist bonus.
+
 ## Glasses
 
 - A glass holds at most 5 spirits/mixers **plus** up to 2 specials on top

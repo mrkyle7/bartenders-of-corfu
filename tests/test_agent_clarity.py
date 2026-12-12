@@ -71,6 +71,7 @@ def test_get_rules_text_covers_the_hidden_rules():
         "never in the middle of a",
         "3 + your drunk level",
         "not refilled during your",
+        "Order bonuses do **not** need a reservation",
     ):
         assert needle in AGENT_RULES
 
