@@ -79,7 +79,7 @@ work the same. Legal moves come from the same place as `/valid-actions`
 | `get_valid_actions` | The moves the bot can make now, with params |
 | `wait_for_turn` | Waits (up to 50 s) until it's the bot's turn or the game ends |
 | `get_history` | The latest moves |
-| `get_rules` | `Game Rules.md` |
+| `get_rules` | `Game Rules.md` plus "Exact rules for agents" (`app/mcp_rules.py`) |
 | `take_action` | One move: `action_type` + `params` as `get_valid_actions` lists them, plus `draw_from_bag {count}` and `end_turn` |
 
 Taking ingredients is built by the AI: `take_ingredients` with
@@ -90,6 +90,10 @@ Taking ingredients is built by the AI: `take_ingredients` with
 applied to the drawn ingredient it names, in any order; naming one that
 wasn't drawn (or more times than it was drawn) is rejected with nothing
 changed. A pending assignment with no name takes what's left, in draw order. The server's `instructions` explain this to the AI.
+
+Cards in `get_game` carry `cost_text` and `effect_text` (`app/card_text.py`),
+which say exactly what the bladder must hold and whether it's used up. Keep
+`app/mcp_rules.py` and `app/card_text.py` in step with `app/actions.py`.
 
 ## Tests
 
