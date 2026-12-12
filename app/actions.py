@@ -395,6 +395,14 @@ def _finish_turn_action(gs: GameState, player_id: UUID, action_type: str) -> boo
     return is_free
 
 
+def _cup_full_message(cup_index: int) -> str:
+    return (
+        f"Cup {cup_index} already holds {MAX_CUP_INGREDIENTS} spirits/mixers "
+        f"(max {MAX_CUP_INGREDIENTS}, plus up to {MAX_CUP_SPECIALS} specials, "
+        "which don't count towards that)"
+    )
+
+
 def _require_no_take_in_progress(gs: GameState):
     """Raise if the current player is mid-way through a TakeIngredients action."""
     if gs.ingredients_taken_this_turn > 0 or gs.bag_draw_pending:
@@ -996,10 +1004,7 @@ def take_ingredients(
                         status_code=400,
                     )
             elif cup.is_full:
-                raise GameException(
-                    f"Cup {cup_index} is full (max {MAX_CUP_INGREDIENTS})",
-                    status_code=400,
-                )
+                raise GameException(_cup_full_message(cup_index), status_code=400)
             elif ingredient not in _SPIRITS and ingredient not in _MIXERS:
                 raise GameException(
                     "Only spirits, mixers and specials may be placed in cups",
@@ -1125,6 +1130,7 @@ def _sell_one_cup(
     order_pts = 0
     if cup.has_cup_doubler and not cocktail:
         pts *= 2
+    base_pts = pts  # the drink itself, doubled if a cup doubler applies
 
     # Specialist bonus: +2 per matching spirit type, non-cocktails only, after doubling
     if not cocktail:
@@ -1191,7 +1197,13 @@ def _sell_one_cup(
         "ingredients": [i.name for i in sold_ingredients],
         "declared_specials": list(declared_specials),
         "points_earned": pts,
+        # points_earned = base_points + specialist_bonus + order_bonus
+        "base_points": base_pts,
+        "specialist_bonus": specialist_pts,
+        "order_bonus": order_pts,
     }
+    if cup.has_cup_doubler and not cocktail:
+        result["cup_doubler_applied"] = True
     if on_the_rocks:
         result["on_the_rocks"] = True
     if served is not None:
@@ -1257,6 +1269,10 @@ def sell_cup(
         "ingredients": primary["ingredients"],
         "declared_specials": primary["declared_specials"],
         "points_earned": total_points,
+        # Totals over every cup sold; each cup's own are in sold_cups
+        "base_points": sum(c["base_points"] for c in sold),
+        "specialist_bonus": sum(c["specialist_bonus"] for c in sold),
+        "order_bonus": sum(c["order_bonus"] for c in sold),
         "is_free_action": is_free,
     }
     if primary.get("on_the_rocks"):
@@ -1338,7 +1354,13 @@ def go_for_a_wee(
 
     is_free = _finish_turn_action(gs, player_id, "go_for_a_wee")
 
-    payload = {"excreted": [i.name for i in excreted], "is_free_action": is_free}
+    payload = {
+        "excreted": [i.name for i in excreted],
+        "is_free_action": is_free,
+        "bladder_capacity": ps.bladder_capacity,
+        "toilet_tokens_left": ps.toilet_tokens,
+        "new_drunk_level": ps.drunk_level,
+    }
     return gs, payload
 
 
@@ -1489,7 +1511,12 @@ def claim_card(
         "is_free_action": is_free,
         # What turned up on the display to fill the gap (for the move history)
         "cards_dealt": dealt,
+        # The cost is only checked, so it stays in the bladder; the one
+        # exception is a store, which moves all of its spirit onto the card.
+        "cost_kept_in_bladder": card_type != "store",
     }
+    if card_type == "store":
+        payload["moved_onto_card"] = list(card_dict["stored_spirits"])
     return gs, payload
 
 
@@ -1590,10 +1617,7 @@ def use_stored_spirit(
 
     cup = ps.cups[cup_index]
     if cup.is_full:
-        raise GameException(
-            f"Cup {cup_index} is full (max {MAX_CUP_INGREDIENTS})",
-            status_code=400,
-        )
+        raise GameException(_cup_full_message(cup_index), status_code=400)
 
     # Pop one spirit from store card and add to cup
     spirit_name = card_dict["stored_spirits"].pop()

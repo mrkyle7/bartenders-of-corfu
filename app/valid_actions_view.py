@@ -16,7 +16,12 @@ def valid_actions_view(game: Game, player_id: UUID) -> dict:
     main_action_taken = False
     free_actions_left: list[str] = []
 
+    take_in_progress = False
     if game.status == Status.STARTED and game.game_state is not None:
+        take_in_progress = bool(
+            game.game_state.ingredients_taken_this_turn
+            or game.game_state.bag_draw_pending
+        )
         # Imported here so module load doesn't pull in playtesting eagerly.
         from playtesting.valid_actions import get_valid_actions as _vactions
         from app.actions import _available_free_actions, can_end_turn as _can_end
@@ -56,6 +61,10 @@ def valid_actions_view(game: Game, player_id: UUID) -> dict:
                 )
             )
             can_end_turn = _can_end(gs, ps)
+            if take_in_progress:
+                # Free actions can't be done until the take is complete, and
+                # get_valid_actions offers none: say the same here.
+                free_actions_left = []
     return {
         "actions": actions,
         "available_types": available_types,
@@ -65,4 +74,7 @@ def valid_actions_view(game: Game, player_id: UUID) -> dict:
         # and any granted by your free-action cards).
         "main_action_taken": main_action_taken,
         "free_actions_left": free_actions_left,
+        # Mid-take only more take_ingredients is legal; claims and the other
+        # free actions wait until the take is complete.
+        "take_in_progress": take_in_progress,
     }

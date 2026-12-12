@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from itertools import combinations
 from uuid import UUID
 
+from app.card_text import cost_text
 from app.GameState import GameState, drawable_in_bag
 from app.Ingredient import Ingredient
 from app.PlayerState import PlayerState
@@ -477,7 +478,7 @@ def _add_claim_card(gs: GameState, ps: PlayerState, result: list[Action]):
                             action_type="claim_card",
                             params={"card_id": card.id},
                             is_free=True,
-                            description=f"Claim karaoke '{card.name}' ({card.spirit_type})",
+                            description=f"Claim karaoke '{card.name}': {cost_text(card.to_dict())}",
                         )
                     )
 
@@ -488,7 +489,7 @@ def _add_claim_card(gs: GameState, ps: PlayerState, result: list[Action]):
                             action_type="claim_card",
                             params={"card_id": card.id},
                             is_free=True,
-                            description=f"Claim store '{card.name}' ({card.spirit_type})",
+                            description=f"Claim store '{card.name}': {cost_text(card.to_dict())}",
                         )
                     )
 
@@ -499,7 +500,7 @@ def _add_claim_card(gs: GameState, ps: PlayerState, result: list[Action]):
                             action_type="claim_card",
                             params={"card_id": card.id},
                             is_free=True,
-                            description=f"Claim refresher '{card.name}' ({card.mixer_type})",
+                            description=f"Claim refresher '{card.name}': {cost_text(card.to_dict())}",
                         )
                     )
 
@@ -511,7 +512,7 @@ def _add_claim_card(gs: GameState, ps: PlayerState, result: list[Action]):
                             action_type="claim_card",
                             params={"card_id": card.id},
                             is_free=True,
-                            description=f"Claim specialist '{card.name}'",
+                            description=f"Claim specialist '{card.name}': {cost_text(card.to_dict())}",
                         )
                     )
 
@@ -522,7 +523,7 @@ def _add_claim_card(gs: GameState, ps: PlayerState, result: list[Action]):
                             action_type="claim_card",
                             params={"card_id": card.id},
                             is_free=True,
-                            description=f"Claim free action '{card.name}' ({card.spirit_type})",
+                            description=f"Claim free action '{card.name}': {cost_text(card.to_dict())}",
                         )
                     )
 
@@ -534,7 +535,7 @@ def _add_claim_card(gs: GameState, ps: PlayerState, result: list[Action]):
                             action_type="claim_card",
                             params={"card_id": card.id},
                             is_free=True,
-                            description=f"Claim ice '{card.name}'",
+                            description=f"Claim ice '{card.name}': {cost_text(card.to_dict())}",
                         )
                     )
 
@@ -553,7 +554,7 @@ def _add_claim_card(gs: GameState, ps: PlayerState, result: list[Action]):
                                         "spirit_type": spirit_name,
                                     },
                                     is_free=True,
-                                    description=f"Claim cup doubler '{card.name}' with {spirit_name} on cup {cup_idx}",
+                                    description=f"Claim cup doubler '{card.name}' paying with 3 {spirit_name} on cup {cup_idx}",
                                 )
                             )
 

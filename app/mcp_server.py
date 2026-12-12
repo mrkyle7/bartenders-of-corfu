@@ -27,7 +27,9 @@ from pathlib import Path
 from uuid import UUID
 
 from app.ai_bots import Principal
+from app.card_text import annotate_cards
 from app.game import GameException, Status
+from app.mcp_rules import AGENT_RULES
 from app.valid_actions_view import valid_actions_view
 
 logger = logging.getLogger(__name__)
@@ -271,6 +273,7 @@ def table_view(state: dict) -> dict:
     bag = state.get("bag_contents") or []
     view["bag_size"] = len(bag)
     view["bag_counts"] = dict(sorted(Counter(bag).items()))
+    annotate_cards(view)
     return view
 
 
@@ -531,7 +534,7 @@ class McpServer:
 
     async def _tool_get_rules(self, args, principal: Principal) -> dict:
         try:
-            return {"rules": RULES_PATH.read_text(encoding="utf-8")}
+            return {"rules": RULES_PATH.read_text(encoding="utf-8") + AGENT_RULES}
         except OSError:
             raise ToolError("The rulebook isn't available right now")
 
