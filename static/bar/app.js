@@ -2049,14 +2049,15 @@ function winReason(state) {
 }
 
 // Where a player's points came from, as a nested list: selling cocktails,
-// selling drinks (singles, doubles, specialist boost, orders) and cards.
+// selling drinks (singles, doubles, doubler bonus, specialist boost, orders)
+// and cards.
 // Null for games begun before points were tracked by source.
 function scoreBreakdown(ps) {
     const b = ps.score_breakdown;
     if (!b) return null;
     const n = (k) => b[k] ?? 0;
     const cocktails = n('cocktails') + n('cocktail_orders');
-    const drinks = n('singles') + n('doubles') + n('drink_orders') + n('specialist');
+    const drinks = n('singles') + n('doubles') + n('cup_doubler') + n('drink_orders') + n('specialist');
     const group = (label, total, parts) => ({
         label, total, parts: parts.filter(([, v]) => v > 0).map(([l, v]) => ({ label: l, total: v })),
     });
@@ -2064,7 +2065,7 @@ function scoreBreakdown(ps) {
         total: ps.points,
         groups: [
             group('Selling cocktails', cocktails, [['Cocktails', n('cocktails')], ['Orders bonus', n('cocktail_orders')]]),
-            group('Selling drinks', drinks, [['Singles', n('singles')], ['Doubles', n('doubles')], ['Orders bonus', n('drink_orders')], ['Specialist bonus', n('specialist')]]),
+            group('Selling drinks', drinks, [['Singles', n('singles')], ['Doubles', n('doubles')], ['Doubler bonus', n('cup_doubler')], ['Orders bonus', n('drink_orders')], ['Specialist bonus', n('specialist')]]),
             group('Cards', n('cards'), []),
         ],
     };

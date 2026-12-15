@@ -1128,7 +1128,9 @@ def _sell_one_cup(
     drink_category = "cocktails" if cocktail else ("singles" if pts == 1 else "doubles")
     specialist_pts = 0
     order_pts = 0
+    doubler_pts = 0
     if cup.has_cup_doubler and not cocktail:
+        doubler_pts = pts  # the extra half, shown apart in the breakdown
         pts *= 2
     base_pts = pts  # the drink itself, doubled if a cup doubler applies
 
@@ -1183,7 +1185,8 @@ def _sell_one_cup(
     ps.points += pts
     if ps.score_breakdown is not None:
         for category, amount in (
-            (drink_category, pts - specialist_pts - order_pts),
+            (drink_category, pts - specialist_pts - order_pts - doubler_pts),
+            ("cup_doubler", doubler_pts),
             ("specialist", specialist_pts),
             ("cocktail_orders" if cocktail else "drink_orders", order_pts),
         ):
