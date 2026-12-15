@@ -45,9 +45,28 @@ def test_specialist_bonus_and_cup_doubler_are_separate():
     ps.cards = [{"card_type": "specialist", "spirit_type": "VODKA"}]
     ps.cups[0].has_cup_doubler = True
     ps = _sell(gs, a, [Ingredient.VODKA, Ingredient.COLA])
-    assert ps.score_breakdown["singles"] == 2
+    assert ps.score_breakdown["singles"] == 1
+    assert ps.score_breakdown["cup_doubler"] == 1
     assert ps.score_breakdown["specialist"] == 2
     assert ps.points == 4
+
+
+def test_doubler_bonus_is_split_from_the_double():
+    gs, (a, _) = _game()
+    gs.player_states[a].cups[0].has_cup_doubler = True
+    ps = _sell(gs, a, [Ingredient.VODKA, Ingredient.VODKA, Ingredient.COLA])
+    assert ps.points == 6
+    assert ps.score_breakdown["doubles"] == 3
+    assert ps.score_breakdown["cup_doubler"] == 3
+
+
+def test_doubler_breakdown_works_for_games_saved_before_the_split():
+    gs, (a, _) = _game()
+    del gs.player_states[a].score_breakdown["cup_doubler"]
+    gs.player_states[a].cups[0].has_cup_doubler = True
+    ps = _sell(gs, a, [Ingredient.VODKA, Ingredient.VODKA, Ingredient.COLA])
+    assert ps.score_breakdown["cup_doubler"] == 3
+    assert sum(ps.score_breakdown.values()) == ps.points
 
 
 def test_cocktail_counts_as_cocktail():

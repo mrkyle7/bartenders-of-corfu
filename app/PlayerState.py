@@ -18,6 +18,7 @@ SCORE_KEYS = (
     "doubles",
     "drink_orders",
     "specialist",
+    "cup_doubler",
     "cards",
 )
 
