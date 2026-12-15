@@ -28,6 +28,19 @@ card in `get_game` carries `cost_text` (what your bladder must hold) and
   spirit (pass `spirit_type` and `cup_index`); specialist = 2 of its spirit;
   free-action card = 3 of its spirit; ice bucket = 2 of any one spirit.
 
+## What sells
+
+- A valid mixed drink: 1 or 2 of the **same** spirit plus any number of ONE
+  mixer that is valid for it (see the pairing table), up to the glass's 5.
+  A single scores 1, a double 3. Two different spirits, two kinds of mixer,
+  or a mixer that doesn't go with the spirit: not sellable.
+- **No triples:** 3+ spirits only sell as an exact cocktail recipe.
+- Without a mixer, only a tequila slammer (exactly 2 tequila) or a double on
+  the rocks (needs an ice token) sells. A special in a glass means it only
+  sells as the exact cocktail.
+- Pouring is never refused for making a glass unsellable (only for being
+  full). An unsellable glass must be drunk (a main action) to empty it.
+
 ## Selling and the specialist bonus
 
 - A Specialist card gives **+2 points** on every non-cocktail drink sold that
