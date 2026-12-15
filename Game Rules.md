@@ -72,6 +72,16 @@ Your turn ends once you've taken your main action and have no free action left t
 - Sell one glass, or both in one action. Sold ingredients, specials included, go back in the bag.
 - The Drinks menu in the game lists every drink and cocktail, and what you need for each.
 
+**What makes a valid drink:**
+
+- A valid mixed drink is 1 or 2 spirit of the same type with a valid mixer.
+- You can have as many mixer tokens of the same type in the glass as you want as long as the glass maximum of 5 isn't breach.
+- You are allowed to add invalid ingredients to a glass, but it will not be sellable. You would then need to drink that glass as a later action if you wanted to use it.
+- A single scores 1, double scores 3.
+- You cannot sell a triple: it is a classy bar. (Three or more spirits only sell as a cocktail from the menu.)
+- Besides mixed drinks, you can also sell a tequila slammer, a double on the rocks, or a cocktail, as below.
+
+
 | Drink | Points |
 |---|---|
 | One spirit with one kind of mixer | 1 |

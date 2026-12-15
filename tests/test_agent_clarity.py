@@ -72,6 +72,8 @@ def test_get_rules_text_covers_the_hidden_rules():
         "3 + your drunk level",
         "not refilled during your",
         "Order bonuses do **not** need a reservation",
+        "**No triples:**",
+        "only for being\n  full",
     ):
         assert needle in AGENT_RULES
 

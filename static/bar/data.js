@@ -236,6 +236,9 @@ export const RULES = [
         lead: 'A punter’s waiting at the bar. Hand over the drink and take the money.',
         items: [
             'Sell one glass or both. One spirit with one kind of mixer: 1 point. Two of the same spirit with one kind of mixer: 3. Tequila slammer (two tequila, nothing else): 3. A double with nothing else, over a token from an Ice card: 3 (“on the rocks”; not tequila).',
+            'A valid mixed drink is 1 or 2 spirit of the same type with a valid mixer. You can have as many mixer tokens of the same type in the glass as you want as long as the glass maximum of 5 isn’t breach. A single scores 1, double scores 3.',
+            'You are allowed to add invalid ingredients to a glass, but it will not be sellable. You would then need to drink that glass as a later action if you wanted to use it.',
+            'You cannot sell a triple: it is a classy bar. Three or more spirits only sell as a cocktail from the menu.',
             'Cocktails score 10 (Long Island Iced Tea 15) and must match the recipe exactly, specials included. The Drinks menu lists them all.',
             'Serve a drink an order is calling for and you get its bonus too: +2 simple drinks or on the rocks, +3 slammer, +4 cocktails, +5 Long Island. Each glass serves one order; bonuses aren’t doubled.',
             'Reserve an order (free, once a turn): take it from the orders row to keep by your mat. Only you can serve it. You hold one at a time, and can reserve another once it’s served.',
