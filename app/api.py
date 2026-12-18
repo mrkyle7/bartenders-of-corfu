@@ -19,7 +19,7 @@ from app import password_reset
 from app import email_verification
 from app import google_sign_in
 from app import activity
-from app import family
+from app import breaks, family
 from app import ai_bots
 from app import discovery
 from app.mcp_auth import Denied, McpAuth, oauth_enabled
@@ -27,7 +27,7 @@ from app.mcp_server import McpServer
 from app.auth_cookie import clear_auth_cookie, set_auth_cookie
 from app.valid_actions_view import valid_actions_view
 from starlette.middleware.base import BaseHTTPMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import traceback
 from urllib.parse import urlencode
 
@@ -1170,9 +1170,15 @@ def _family_answer(user, work=None) -> JSONResponse:
     try:
         if work:
             work()
-        return JSONResponse(content=family.view(user, db))
-    except family.FamilyError as e:
+        answer = family.view(user, db)
+    except (family.FamilyError, breaks.BreaksError) as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
+    # Each child's break reminder settings, which their parents look after.
+    kids = answer.get("children") or []
+    settings = breaks.settings_for_children([UUID(c["id"]) for c in kids], db)
+    for child in kids:
+        child["breaks"] = settings[child["id"]]
+    return JSONResponse(content=answer)
 
 
 @app.get("/v1/family")
@@ -1331,6 +1337,71 @@ async def family_switch_back(body: FamilySwitchBack, request: Request):
     response = JSONResponse(content=parent.to_dict())
     set_auth_cookie(response, jwt_handler.sign(parent))
     return response
+
+
+class FamilyBreaks(BaseModel):
+    id: str
+    enabled: bool | None = None
+    play: int | None = None
+    snooze: int | None = None
+    canDismiss: bool | None = None
+    break_: int | None = Field(default=None, alias="break")
+
+
+def _break_values(body) -> dict:
+    values = body.model_dump(by_alias=True, exclude={"id"})
+    return {k: v for k, v in values.items() if v is not None}
+
+
+@app.post("/v1/family/breaks")
+async def family_breaks(body: FamilyBreaks, request: Request):
+    """A parent changes one of their children's break reminders: how long
+    they play before one, how long a break is, the snooze, whether they're on
+    and whether the child can dismiss them."""
+    user, err = _family_user(request)
+    if err:
+        return err
+    return await asyncio.to_thread(
+        _family_answer,
+        user,
+        lambda: breaks.save_for_child(user, body.id, _break_values(body), db),
+    )
+
+
+# --- Break reminders ----------------------------------------------------------
+# cheetahmoongames.com/break.js asks for the signed-in player's settings
+# (through the home page's /api/breaks), and players change their own on its
+# /profile page, unless a parent looks after them (app/breaks.py).
+
+
+class BreakSettings(BaseModel):
+    enabled: bool | None = None
+    play: int | None = None
+    snooze: int | None = None
+    break_: int | None = Field(default=None, alias="break")
+
+
+@app.get("/v1/breaks")
+async def get_breaks(request: Request):
+    """The signed-in player's break reminder settings."""
+    user, err = _family_user(request)
+    if err:
+        return err
+    return JSONResponse(content=await asyncio.to_thread(breaks.settings_for, user, db))
+
+
+@app.post("/v1/breaks")
+async def save_breaks(body: BreakSettings, request: Request):
+    """Change the signed-in player's own break reminder settings."""
+    user, err = _family_user(request)
+    if err:
+        return err
+    values = {k: v for k, v in body.model_dump(by_alias=True).items() if v is not None}
+    try:
+        answer = await asyncio.to_thread(breaks.save_own, user, values, db)
+    except breaks.BreaksError as e:
+        return JSONResponse(status_code=400, content={"error": str(e)})
+    return JSONResponse(content=answer)
 
 
 class ChangePasswordRequest(BaseModel):
