@@ -690,6 +690,49 @@ class Db:
         )
         return len(response.data) >= 1
 
+    # --- Break reminders (app/breaks.py) ---
+
+    _BREAK_COLUMNS = (
+        "user_id,enabled,play_minutes,break_minutes,snooze_minutes,can_dismiss"
+    )
+
+    def get_break_settings(self, user_id: UUID) -> dict | None:
+        """A player's saved break reminder settings, or None for the defaults."""
+        response = (
+            self.supabase.table("break_settings")
+            .select(self._BREAK_COLUMNS)
+            .eq("user_id", str(user_id))
+            .execute()
+        )
+        return response.data[0] if response.data else None
+
+    def get_break_settings_many(self, user_ids: list[UUID]) -> dict[UUID, dict]:
+        """Saved settings for each of ``user_ids`` that has any, by id."""
+        response = (
+            self.supabase.table("break_settings")
+            .select(self._BREAK_COLUMNS)
+            .in_("user_id", [str(i) for i in user_ids])
+            .execute()
+        )
+        return {UUID(row["user_id"]): row for row in response.data}
+
+    def save_break_settings(self, user_id: UUID, row: dict, by: UUID) -> None:
+        """Change some of a player's settings (``row``: column -> value),
+        keeping the rest. ``by`` is who changed them: the player or a parent."""
+        (
+            self.supabase.table("break_settings")
+            .upsert(
+                {
+                    **row,
+                    "user_id": str(user_id),
+                    "updated_by": str(by),
+                    "updated_at": self._now(),
+                },
+                on_conflict="user_id",
+            )
+            .execute()
+        )
+
     def get_public_key(self, kid: str) -> bytes | None:
         response = (
             self.supabase.table("public_keys")
