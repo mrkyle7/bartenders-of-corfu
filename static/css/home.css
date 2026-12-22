@@ -218,6 +218,24 @@ main button[disabled] { opacity: 0.6; cursor: progress; }
 
 .game-section > h2 { font: 800 22px/1.15 var(--display); margin-bottom: 12px; }
 
+/* The print-and-play PDF */
+#printSection { border-top-color: var(--whitewash); }
+.print-text { max-width: 62ch; margin-bottom: 14px; }
+.print-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 2px solid var(--aegean-ink);
+    border-radius: 6px;
+    background: var(--whitewash);
+    color: var(--aegean-ink);
+    font: 700 15px/1.15 var(--ui);
+    text-decoration: none;
+    box-shadow: 0 3px 0 var(--aegean-ink);
+}
+.print-link:hover { background: #fff; }
+
 .status-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .filter-tab {
     min-height: 36px !important;
