@@ -23,5 +23,6 @@ dev = [
     "pytest>=9.0.2",
     "pytest-bdd>=7.0.0",
     "pytest-playwright>=0.4.4",
+    "reportlab>=5.2.0",
     "ruff>=0.15.1",
 ]
