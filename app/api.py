@@ -20,7 +20,7 @@ from app import password_reset
 from app import email_verification
 from app import google_sign_in
 from app import activity
-from app import breaks, family
+from app import breaks, family, usage
 from app import ai_bots
 from app import discovery
 from app.mcp_auth import Denied, McpAuth, oauth_enabled
@@ -1471,6 +1471,44 @@ async def save_breaks(body: BreakSettings, request: Request):
     return JSONResponse(content=answer)
 
 
+# --- Usage --------------------------------------------------------------------
+# cheetahmoongames.com/break.js reports play in every game, through the home
+# page's /api/usage; its /admin/usage page shows it to admins (app/usage.py).
+
+
+class Play(BaseModel):
+    game: str
+    seconds: int
+    since: int  # seconds ago that it started
+    until: int = 0  # seconds ago that it ended
+
+
+@app.post("/v1/usage")
+async def record_usage(body: Play, request: Request):
+    """The signed-in player played a game for a while."""
+    user, err = _family_user(request)
+    if err:
+        return err
+    try:
+        await asyncio.to_thread(
+            usage.record, user, body.game, body.seconds, body.since, body.until, db
+        )
+    except usage.UsageError as e:
+        return JSONResponse(status_code=400, content={"error": str(e)})
+    return JSONResponse(status_code=202, content={"ok": True})
+
+
+@app.get("/v1/admin/usage")
+async def admin_usage(request: Request, days: int = 30):
+    """Who played what, and when. Admins only, from an unlocked browser."""
+    user, err = _admin_user(request)
+    err = err or _admin_locked(user, request)
+    if err:
+        return err
+    logger.info("Admin %s looking at usage", user.id)
+    return JSONResponse(content=await asyncio.to_thread(usage.report, days, db))
+
+
 class ChangePasswordRequest(BaseModel):
     old_password: str
     new_password: str
@@ -1657,14 +1695,20 @@ def _admin_user(request: Request):
     return user, None
 
 
+class AdminUnlockRequest(BaseModel):
+    page: str = "admin"  # which page the link opens: admin_unlock.PAGES
+
+
 @app.post("/v1/admin/unlock")
-async def admin_send_unlock(request: Request):
+async def admin_send_unlock(request: Request, body: AdminUnlockRequest | None = None):
     """Emails the admin a link that unlocks their admin page."""
     user, err = _admin_user(request)
     if err:
         return err
     try:
-        await asyncio.to_thread(admin_unlock.send_link, user)
+        await asyncio.to_thread(
+            admin_unlock.send_link, user, body.page if body else "admin"
+        )
     except UserValidationError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
     return JSONResponse(status_code=202, content={"message": "Email sent"})
