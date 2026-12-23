@@ -229,3 +229,44 @@ def expired_error(ctx):
 @then(parsers.parse('the error says "{message}"'))
 def error_says(ctx, message):
     assert ctx["resp"].json()["error"] == message
+
+
+# ── Ending what someone else may have set up ───────────────────
+
+
+@given("the player's account gets notifications on a device")
+def device(ctx):
+    ctx["id"] = db.get_user_by_username(ctx["username"]).id
+    db.save_push_subscription(
+        user_id=ctx["id"],
+        endpoint=f"https://fcm.googleapis.com/fcm/send/{ctx['username']}",
+        p256dh="key",
+        auth="auth",
+    )
+    assert len(db.get_push_subscriptions(ctx["id"])) == 1
+
+
+@given("the player has an AI bot with a token")
+def bot_with_token(ctx):
+    cookies = {"userjwt": ctx["cookie"]}
+    name = f"bot {uuid.uuid4().hex[:8]}"
+    bot = _client.post("/v1/ai-bots", json={"name": name}, cookies=cookies)
+    assert bot.status_code == 201, bot.text
+    ctx["bot"] = bot.json()["id"]
+    token = _client.post(
+        f"/v1/ai-bots/{ctx['bot']}/tokens",
+        json={"name": "mine", "expires_in_days": None},
+        cookies=cookies,
+    )
+    assert token.status_code == 201, token.text
+
+
+@then("no device gets the account's notifications")
+def no_devices(ctx):
+    assert db.get_push_subscriptions(ctx["id"]) == []
+
+
+@then("the AI bot's token is revoked")
+def token_revoked(ctx):
+    tokens = db.get_access_tokens_by_bot(ctx["bot"])
+    assert len(tokens) == 1 and tokens[0]["revoked_at"]

@@ -176,3 +176,17 @@ def test_child_account_names_are_checked(people):
         family.make_child(mum, f"Kid {i}", store)
     with pytest.raises(family.FamilyError):
         family.make_child(mum, "One More", store)
+
+
+def test_saying_yes_is_emailed_to_the_child_in_case_it_wasnt_them(people, monkeypatch):
+    mum, zed, _, store = people
+    mum.username = "<b>Mum</b>"
+    sent = []
+    monkeypatch.setattr(
+        family.email_sender, "send_email", lambda *a: sent.append(a) or True
+    )
+    family.tell_child(zed, str(mum.id), store)
+    [(to, _, _, body_html, text)] = sent
+    assert to == zed.email
+    assert "<b>Mum</b>" in text and "&lt;b&gt;Mum" in body_html
+    assert "https://cheetahmoongames.com/family" in text

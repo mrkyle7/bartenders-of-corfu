@@ -18,6 +18,11 @@ async function loadUsers() {
         return;
     }
     if (response.status === 403) {
+        const data = await response.json().catch(() => ({}));
+        if (data.admin_locked) {
+            showLocked();
+            return;
+        }
         showAdminError('Access denied. Admin privileges required.');
         return;
     }
@@ -26,6 +31,8 @@ async function loadUsers() {
         return;
     }
     const data = await response.json();
+    document.getElementById('adminLocked').classList.add('hidden');
+    document.getElementById('userTableContainer').classList.remove('hidden');
     renderUsers(data.users);
 }
 
@@ -133,7 +140,45 @@ async function changeBlock(userId, action) {
     await loadUsers();
 }
 
+/** Admin powers need a link from the admin's email (app/admin_unlock.py). */
+function showLocked() {
+    document.getElementById('userTableContainer').classList.add('hidden');
+    document.getElementById('adminLocked').classList.remove('hidden');
+    const btn = document.getElementById('adminUnlockBtn');
+    btn.onclick = async () => {
+        clearAdminError();
+        btn.disabled = true;
+        const response = await fetch('/v1/admin/unlock', { method: 'POST' }).catch(() => null);
+        btn.disabled = false;
+        if (response && response.ok) {
+            document.getElementById('adminLockedText').textContent =
+                "We've emailed you a link. Open it in this browser within an hour.";
+            btn.textContent = 'Send it again';
+            return;
+        }
+        const data = response ? await response.json().catch(() => ({})) : {};
+        showAdminError(data.error || "Couldn't send the email. Please try again.");
+    };
+}
+
+/** Opened from the emailed link: /admin#unlock=<token>. */
+async function useUnlockLink() {
+    const token = new URLSearchParams(window.location.hash.slice(1)).get('unlock');
+    if (!token) return null;
+    history.replaceState(null, '', window.location.pathname);
+    const response = await fetch('/v1/admin/unlock/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+    }).catch(() => null);
+    if (response && response.ok) return null;
+    const data = response ? await response.json().catch(() => ({})) : {};
+    return data.error || "Couldn't unlock the page. Please try again.";
+}
+
 async function adminInit() {
+    const problem = await useUnlockLink();
     await setUserHeader();
     await loadUsers();
+    if (problem) showAdminError(problem);
 }

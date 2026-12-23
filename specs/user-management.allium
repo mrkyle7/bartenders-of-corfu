@@ -45,11 +45,12 @@ entity User {
 --   verify          verify the account's email, or change to a new one
 --   approve_change  the current email approves changing to new_email
 --   delete_account  delete the account
+--   admin_unlock    unlock admin powers (admin_session is the unlocked browser)
 entity EmailVerification {
     user: User
     email: String
     token_hash: String
-    purpose: verify | approve_change | delete_account
+    purpose: verify | approve_change | delete_account | admin_unlock | admin_session
     new_email: String?      -- approve_change only
     approved_by: String?    -- on a verify link for a new email: the email that approved it
     expires_at: Timestamp   -- created_at + 24.hours
@@ -178,8 +179,24 @@ rule SessionIssued {
         sub: user.username,
         id: user.id,
         iat: now,
-        exp: now + config.token_expiry
+        auth_time: when the player really signed in,
+        exp: min(now + config.token_expiry, auth_time + 30.days)
     )
+    -- Renewing a session keeps auth_time (and the parent, for a child session),
+    -- so no session outlives 30 days from a real sign-in.
+}
+
+rule UnlockAdmin {
+    -- Admin rules also need the browser unlocked: the token cookie goes to
+    -- every game, so it can't be enough. The unlock cookie goes to this
+    -- server only, and lasts 12 hours.
+    when: ConfirmAdminUnlock(admin: TokenUser, token)
+    requires: user: User where id = admin.id and is_admin = true
+    requires: link: EmailVerification where token_hash = sha256(token)
+    requires: link.purpose = admin_unlock and link.user.id = user.id
+    requires: link.used_at = null and link.expires_at > now   -- 1 hour
+    ensures: link.used_at = now
+    ensures: unlock_cookie set, its hash stored with purpose admin_session
 }
 
 rule LogoutUser {
