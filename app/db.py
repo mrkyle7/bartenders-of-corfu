@@ -330,6 +330,7 @@ class Db:
         return rows[0] if rows else None
 
     def delete_user(self, user_id: UUID) -> bool:
+        """Removes a player's details; keeps the ID for game history."""
         response = (
             self.supabase.table("users")
             .update(
@@ -549,8 +550,16 @@ class Db:
         return len(response.data) == 1
 
     def add_email_verification(
-        self, user_id: UUID, email: str, token_hash: str, expires_at: datetime
+        self,
+        user_id: UUID,
+        email: str,
+        token_hash: str,
+        expires_at: datetime,
+        purpose: str = "verify",
+        new_email: str | None = None,
+        approved_by: str | None = None,
     ) -> bool:
+        """Stores a link sent to ``email`` (see app/email_verification.py)."""
         response = (
             self.supabase.table("email_verifications")
             .insert(
@@ -559,6 +568,9 @@ class Db:
                     "email": email,
                     "token_hash": token_hash,
                     "expires_at": expires_at.isoformat(),
+                    "purpose": purpose,
+                    "new_email": new_email,
+                    "approved_by": approved_by,
                 }
             )
             .execute()
@@ -566,10 +578,12 @@ class Db:
         return len(response.data) == 1
 
     def count_email_verifications_since(self, user_id: UUID, since: datetime) -> int:
+        """Links sent, except those an approval sent to a new email."""
         response = (
             self.supabase.table("email_verifications")
             .select("id")
             .eq("user_id", str(user_id))
+            .is_("approved_by", "null")
             .gte("created_at", since.isoformat())
             .execute()
         )
@@ -578,7 +592,7 @@ class Db:
     def get_email_verification(self, token_hash: str) -> dict | None:
         response = (
             self.supabase.table("email_verifications")
-            .select("id,user_id,email,expires_at,used_at")
+            .select("id,user_id,email,expires_at,used_at,purpose,new_email,approved_by")
             .eq("token_hash", token_hash)
             .execute()
         )

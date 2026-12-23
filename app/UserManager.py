@@ -69,13 +69,6 @@ class UserManager:
         user.change_password(old_password, new_password)
         db.update_password(user_id, user._password_hash)
 
-    def delete_user(self, user_id: UUID) -> None:
-        """Delete own account: nulls PII, preserves ID for game history."""
-        user = db.get_user_by_id(user_id)
-        if not user or user.status != "active":
-            raise UserValidationError("User not found or account is not active")
-        db.delete_user(user_id)
-
     def deactivate_user(self, admin_id: UUID, target_id: UUID) -> None:
         """Admin deactivates an active account."""
         admin = db.get_user_by_id(admin_id)
