@@ -4,12 +4,15 @@ Integration tests for the full user management spec using FastAPI TestClient.
 
 import re
 import time
+from datetime import datetime, timedelta, timezone
 import unittest
 from unittest.mock import patch
 
+import jwt
 from fastapi.testclient import TestClient
 from uuid import UUID
 
+from app import admin_unlock
 from app.api import app, jwt_handler
 from tests.accounts import register
 from app.db import db
@@ -35,7 +38,26 @@ class UserManagementTestCase(unittest.TestCase):
         return response.cookies.get("userjwt")
 
     def _auth(self, token: str) -> dict:
-        return {"userjwt": token}
+        return {"userjwt": token, **getattr(self, "admin_cookie", {})}
+
+    def _unlock_admin(self, token: str) -> None:
+        """Asks for an admin link and uses it, as the admin page does."""
+        with patch("app.email_sender.send_email", return_value=True) as send:
+            resp = self.client.post("/v1/admin/unlock", cookies=self._auth(token))
+        self.assertEqual(resp.status_code, 202, resp.text)
+        self.admin_link = re.search(r"#unlock=([\w\-]+)", send.call_args.args[4]).group(
+            1
+        )
+        resp = self.client.post(
+            "/v1/admin/unlock/confirm",
+            json={"token": self.admin_link},
+            cookies=self._auth(token),
+        )
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.admin_set_cookie = resp.headers["set-cookie"]
+        self.admin_cookie = {
+            admin_unlock.COOKIE_NAME: resp.cookies[admin_unlock.COOKIE_NAME]
+        }
 
     def _make_admin(self, user_id: str) -> None:
         db.supabase.table("users").update({"is_admin": True}).eq(
@@ -141,6 +163,7 @@ class TestLoginBlocked(UserManagementTestCase):
         admin_reg = self._register(admin_name, f"{admin_name}@example.com")
         admin_id = admin_reg.json()["id"]
         self._make_admin(admin_id)
+        self._unlock_admin(self._token(admin_reg))
         admin_token = self._token(admin_reg)
 
         # Deactivate the target
@@ -309,6 +332,7 @@ class TestAdminDeactivateReactivate(UserManagementTestCase):
         reg = self._register(admin_name, f"{admin_name}@example.com")
         admin_id = reg.json()["id"]
         self._make_admin(admin_id)
+        self._unlock_admin(self._token(reg))
         return self._token(reg), admin_id
 
     def test_admin_deactivate_blocks_login(self):
@@ -512,6 +536,110 @@ class TestAdminBlockUnblock(TestAdminDeactivateReactivate):
         )
 
 
+class TestAdminPowersNeedUnlocking(UserManagementTestCase):
+    """The login cookie goes to every game, so it can't use admin powers."""
+
+    def _admin(self):
+        name = _unique("lockadmin")
+        reg = self._register(name, f"{name}@example.com")
+        self._make_admin(reg.json()["id"])
+        return self._token(reg)
+
+    def _target(self):
+        name = _unique("locktarget")
+        return self._register(name, f"{name}@example.com").json()["id"]
+
+    def _attempts(self, token, **kwargs):
+        target = self._target()
+        yield self.client.get("/v1/admin/users", cookies=self._auth(token), **kwargs)
+        for action in ("block", "unblock", "deactivate", "reactivate"):
+            yield self.client.post(
+                f"/v1/users/{target}/{action}", cookies=self._auth(token), **kwargs
+            )
+
+    def _assert_locked(self, token, **kwargs):
+        for resp in self._attempts(token, **kwargs):
+            self.assertEqual(resp.status_code, 403, resp.request.url)
+            self.assertTrue(resp.json()["admin_locked"])
+
+    def test_the_login_cookie_alone_is_refused(self):
+        self._assert_locked(self._admin())
+
+    def test_the_unlock_cookie_is_for_bartenders_only(self):
+        self._unlock_admin(self._admin())
+        header = self.admin_set_cookie.lower()
+        self.assertTrue(header.startswith("__host-"))
+        self.assertNotIn("domain=", header)
+        for flag in ("httponly", "secure", "samesite=strict", "path=/"):
+            self.assertIn(flag, header)
+
+    def test_another_games_page_cannot_use_an_unlocked_browser(self):
+        token = self._admin()
+        self._unlock_admin(token)
+        self._assert_locked(
+            token, headers={"Origin": "https://snap.cheetahmoongames.com"}
+        )
+        own = self.client.get(
+            "/v1/admin/users",
+            cookies=self._auth(token),
+            headers={"Origin": "http://testserver"},
+        )
+        self.assertEqual(own.status_code, 200)
+
+    def test_an_unlock_works_once_and_only_for_its_admin(self):
+        first, second = self._admin(), self._admin()
+        self._unlock_admin(first)
+        for token in (first, second):
+            resp = self.client.post(
+                "/v1/admin/unlock/confirm",
+                json={"token": self.admin_link},
+                cookies={"userjwt": token},
+            )
+            self.assertEqual(resp.status_code, 400)
+        self._assert_locked(second)  # with the first admin's cookie
+
+    def test_an_unlock_link_cannot_be_used_as_the_cookie(self):
+        token = self._admin()
+        with patch("app.email_sender.send_email", return_value=True) as send:
+            self.client.post("/v1/admin/unlock", cookies=self._auth(token))
+        link = re.search(r"#unlock=([\w\-]+)", send.call_args.args[4]).group(1)
+        self.admin_cookie = {admin_unlock.COOKIE_NAME: link}
+        self._assert_locked(token)
+
+    def test_only_admins_can_ask(self):
+        name = _unique("notadmin")
+        token = self._token(self._register(name, f"{name}@example.com"))
+        resp = self.client.post("/v1/admin/unlock", cookies=self._auth(token))
+        self.assertEqual(resp.status_code, 403)
+
+
+class TestRenewingALogin(UserManagementTestCase):
+    def test_renewing_keeps_when_they_signed_in(self):
+        name = _unique("renew")
+        user_id = self._register(name, f"{name}@example.com").json()["id"]
+        user = db.get_user_by_id(UUID(user_id))
+        signed_in = datetime.now(timezone.utc) - timedelta(days=28)
+        old = jwt_handler.sign(user, signed_in_at=signed_in)
+
+        resp = self.client.post("/refresh-token", cookies=self._auth(old))
+        self.assertEqual(resp.status_code, 200)
+        claims = jwt.decode(
+            resp.cookies["userjwt"], options={"verify_signature": False}
+        )
+        self.assertEqual(claims["auth_time"], int(signed_in.timestamp()))
+        self.assertLess(claims["exp"], time.time() + 2 * 24 * 3600 + 60)
+
+    def test_a_login_from_30_days_ago_has_run_out(self):
+        name = _unique("runout")
+        user_id = self._register(name, f"{name}@example.com").json()["id"]
+        old = jwt_handler.sign(
+            db.get_user_by_id(UUID(user_id)),
+            signed_in_at=datetime.now(timezone.utc) - timedelta(days=30, minutes=1),
+        )
+        resp = self.client.post("/refresh-token", cookies=self._auth(old))
+        self.assertEqual(resp.status_code, 401)
+
+
 class TestEmailPrivacy(UserManagementTestCase):
     """Email must only be visible to the user themselves via /userDetails."""
 
@@ -541,6 +669,7 @@ class TestEmailPrivacy(UserManagementTestCase):
         admin_id = admin_reg.json()["id"]
         self._make_admin(admin_id)
         admin_token = self._token(admin_reg)
+        self._unlock_admin(admin_token)
 
         target = _unique("emailtarget")
         self._register(target, f"{target}@example.com")

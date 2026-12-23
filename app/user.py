@@ -18,12 +18,15 @@ class TokenUser:
         id: str,
         iat: Optional[datetime] = None,
         parent_id: Optional[str] = None,
+        signed_in_at: Optional[datetime] = None,
     ):
         self.username = username
         self.id = UUID(id)
         self.iat = iat  # UTC datetime when the token was issued
         # A parent playing as their child account: the parent's id.
         self.parent_id = UUID(parent_id) if parent_id else None
+        # When the player last really signed in: renewing keeps this.
+        self.signed_in_at = signed_in_at or iat
 
     def to_dict(self) -> dict:
         return {"username": self.username, "id": str(self.id)}

@@ -140,7 +140,7 @@ def _link(user: User, identity: GoogleIdentity) -> User:
         if user._password_hash:
             db.clear_password(user.id)
             user._password_hash = None
-        db.logout_user(user.id)
+        db.cut_off_access(user.id)
         logger.info("Linked a Google account to user %s", user.id)
     if not user.email_verified_at:
         # Google has checked that the email is theirs.

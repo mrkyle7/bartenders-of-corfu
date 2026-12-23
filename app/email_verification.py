@@ -316,7 +316,7 @@ def complete(token: str) -> User | ChangeApproved:
     valid.
     """
     link, user = _open_link(token, INVALID_LINK)
-    if link["purpose"] == "delete_account":
+    if link["purpose"] not in ("verify", "approve_change"):
         raise UserValidationError(INVALID_LINK)
     if link["purpose"] == "approve_change":
         new_email = link["new_email"]

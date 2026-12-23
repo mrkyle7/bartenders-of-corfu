@@ -81,7 +81,7 @@ class FakeDb:
         user.email_verified_at = "now"
         return True
 
-    def logout_user(self, user_id):
+    def cut_off_access(self, user_id):
         self.logged_out.append(user_id)
         return True
 

@@ -20,6 +20,11 @@
     <main>
         <h1>Admin: User Management</h1>
         <p id="adminError" role="alert" aria-live="polite" class="hidden error-msg"></p>
+        <section id="adminLocked" class="hidden" aria-labelledby="adminLockedTitle">
+            <h2 id="adminLockedTitle">Confirm it's you</h2>
+            <p id="adminLockedText" role="status" aria-live="polite">Your sign-in is shared with every Cheetah Moon game, so admin powers need one more step. We'll email you a link that unlocks this page for 12 hours.</p>
+            <button id="adminUnlockBtn" type="button">Email me a link</button>
+        </section>
         <div id="userTableContainer">
             <table id="userTable" aria-label="User list">
                 <thead>

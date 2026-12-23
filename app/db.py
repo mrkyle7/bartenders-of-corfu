@@ -402,6 +402,23 @@ class Db:
         )
         return len(response.data) == 1
 
+    def cut_off_access(self, user_id: UUID) -> None:
+        """Ends everything someone else may have set up while they were using
+        the account: every login, open links and unlocked admin browsers,
+        devices getting its notifications, its AI bots' tokens and AI agents.
+        For when its owner takes it back (a password reset, linking Google)."""
+        self.logout_user(user_id)
+        self.use_all_email_verifications(user_id)
+        (
+            self.supabase.table("push_subscriptions")
+            .delete()
+            .eq("user_id", str(user_id))
+            .execute()
+        )
+        for bot in self.get_ai_bots_by_owner(user_id):
+            self.revoke_access_tokens_for_bot(bot.id)
+        self.forget_oauth_agents(user_id)
+
     def logout_user(self, user_id: UUID) -> bool:
         response = (
             self.supabase.table("users")
@@ -578,12 +595,14 @@ class Db:
         return len(response.data) == 1
 
     def count_email_verifications_since(self, user_id: UUID, since: datetime) -> int:
-        """Links sent, except those an approval sent to a new email."""
+        """Links sent, except those an approval sent to a new email (and
+        unlocked admin browsers, which aren't links)."""
         response = (
             self.supabase.table("email_verifications")
             .select("id")
             .eq("user_id", str(user_id))
             .is_("approved_by", "null")
+            .neq("purpose", "admin_session")
             .gte("created_at", since.isoformat())
             .execute()
         )

@@ -30,3 +30,25 @@ Feature: Child accounts
     And another player "Lou"
     When "Lou" switches to "Kit"
     Then the switch is refused
+
+  Scenario: A child account can't be cut off from the parent who made it
+    Given a parent "Mum"
+    And "Mum" made a child account called "Kit"
+    When "Mum" tries to unlink "Kit"
+    Then the unlinking is refused
+    And "Mum" has the child account "Kit"
+
+  Scenario: Signing the parent out ends playing as their child
+    Given a parent "Mum"
+    And "Mum" made a child account called "Kit"
+    When "Mum" switches to "Kit"
+    Then the login cookie works
+    When "Mum" signs out somewhere else
+    Then the login cookie doesn't work
+
+  Scenario: Renewing the login while playing as a child is still for the parent
+    Given a parent "Mum"
+    And "Mum" made a child account called "Kit"
+    When "Mum" switches to "Kit"
+    And the login is renewed
+    Then the login cookie is "Kit"'s, played for "Mum"

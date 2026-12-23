@@ -131,3 +131,39 @@ def no_sign_in(ctx, name):
 @then("the switch is refused")
 def switch_refused(ctx):
     assert ctx["resp"].status_code == 400
+
+
+@when(parsers.parse('"{parent}" tries to unlink "{name}"'))
+def unlink(ctx, parent, name):
+    ctx["resp"] = _post(
+        ctx[parent]["cookie"], "/v1/family/remove", {"id": ctx[name]["id"]}
+    )
+
+
+@then("the unlinking is refused")
+def unlink_refused(ctx):
+    assert ctx["resp"].status_code == 400
+
+
+@when(parsers.parse('"{parent}" signs out somewhere else'))
+def signs_out(ctx, parent):
+    resp = TestClient(app).post("/logout", cookies={"userjwt": ctx[parent]["cookie"]})
+    assert resp.status_code == 200
+
+
+@when("the login is renewed")
+def renewed(ctx):
+    ctx["resp"] = _client.post("/refresh-token", cookies={"userjwt": ctx["cookie"]})
+    ctx["cookie"] = ctx["resp"].cookies["userjwt"]
+
+
+@then("the login cookie works")
+def cookie_works(ctx):
+    resp = TestClient(app).get("/userDetails", cookies={"userjwt": ctx["cookie"]})
+    assert resp.status_code == 200
+
+
+@then("the login cookie doesn't work")
+def cookie_dead(ctx):
+    resp = TestClient(app).get("/userDetails", cookies={"userjwt": ctx["cookie"]})
+    assert resp.status_code == 401

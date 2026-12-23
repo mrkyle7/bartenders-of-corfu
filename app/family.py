@@ -9,7 +9,8 @@ A parent can also make a child account (``make_child``): it has no email or
 password, so the child can't sign in to it on their own. The parent switches
 to it to let the child play (``child_to_play``), and the games keep the
 child's results against it; switching back needs the parent's own password
-(api.py). It's linked to the parent as their child when it's made.
+(api.py). It's linked to the parent as their child when it's made, and stays
+linked: with no email or password, nobody could get back in to it otherwise.
 
 Games ask who a parent's children are (``children``) with the parent's own
 login cookie, through cheetahmoongames.com's /api/family/children, and show
@@ -20,9 +21,11 @@ or a stand-in in tests). The answers are what the family page shows:
 ``view(user)``.
 """
 
+import html
 import re
 from uuid import UUID
 
+from app import email_sender
 from app.user import User, UserValidationError
 
 MAX_ASKS = 10  # emails one parent can be asking for at once
@@ -178,6 +181,32 @@ def answer(user: User, parent_id: str, allow: bool, store) -> None:
     store.delete_family_ask(parent, email)
 
 
+def tell_child(user: User, parent_id: str, store) -> None:
+    """Email ``user`` that they've said yes to a parent, in case it wasn't
+    them: anyone with a copy of their login could have."""
+    parent = next(iter(store.get_users_by_ids({UUID(str(parent_id))})), None)
+    if not parent or not user.email:
+        return
+    url = "https://cheetahmoongames.com/family"
+    said = (
+        f"{parent.username} can now see how you're doing in the Cheetah Moon "
+        "games, and look after your break reminders, because your account said "
+        "yes to them as a parent."
+    )
+    undo = (
+        "If that wasn't you, stop sharing on your family page, then reset your "
+        "password, as someone else may be using your account."
+    )
+    email_sender.send_email(
+        user.email,
+        user.username,
+        "Someone is now a parent on your Cheetah Moon account",
+        f"<p>Hi {html.escape(user.username or '')},</p><p>{html.escape(said)}</p>"
+        f'<p>{html.escape(undo)}</p><p><a href="{url}">Your family page</a></p>',
+        f"Hi {user.username},\n\n{said}\n\n{undo}\n\n{url}\n",
+    )
+
+
 def remove(user: User, other_id: str, store) -> None:
     """Undo a link between ``user`` and ``other_id``, whichever is the parent."""
     _not_a_child_account(user)
@@ -185,5 +214,8 @@ def remove(user: User, other_id: str, store) -> None:
         other = UUID(str(other_id))
     except ValueError:
         return
+    child = next(iter(store.get_users_by_ids({other})), None)
+    if child and getattr(child, "managed_by", None) == user.id:
+        raise FamilyError("You made that account, so it stays with yours.")
     store.delete_family_link(user.id, other)
     store.delete_family_link(other, user.id)

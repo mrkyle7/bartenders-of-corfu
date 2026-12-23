@@ -6,8 +6,9 @@
    emails have accounts.
 2. ``complete_reset(token, new_password)``: if the token matches an unused,
    unexpired link, set the new password, use up every open link for that
-   account, mark its email verified and sign it out everywhere else. Returns
-   the user so the caller can sign them in.
+   account, mark its email verified, sign it out everywhere else and undo what
+   someone else using it may have left (``db.cut_off_access``). Returns the
+   user so the caller can sign them in.
 """
 
 import hashlib
@@ -55,6 +56,7 @@ def _email(user: User, url: str) -> tuple[str, str, str]:
 <h1 style="margin:0 0 16px;font-size:22px">Reset your password</h1>
 <p style="margin:0 0 16px;line-height:1.5">Hi {name}, someone (hopefully you) asked to reset the password for your Cheetah Moon Games account.</p>
 <p style="margin:0 0 24px"><a href="{link}" style="display:inline-block;background:#f3d36b;color:#1a1405;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:6px">Choose a new password</a></p>
+<p style="margin:0 0 8px;color:#a6acc8;font-size:14px;line-height:1.5">A new password also signs you out everywhere else, and turns off game notifications and disconnects AI bots until you set them up again.</p>
 <p style="margin:0 0 8px;color:#a6acc8;font-size:14px;line-height:1.5">The link works once, for the next hour. If you didn't ask for this, ignore this email and your password stays the same.</p>
 <p style="margin:0;color:#a6acc8;font-size:13px;word-break:break-all">{link}</p>
 </div></body></html>"""
@@ -63,6 +65,9 @@ def _email(user: User, url: str) -> tuple[str, str, str]:
         "Someone (hopefully you) asked to reset the password for your "
         "Cheetah Moon Games account. Choose a new one here:\n\n"
         f"{url}\n\n"
+        "A new password also signs you out everywhere else, and turns off "
+        "game notifications and disconnects AI bots until you set them up "
+        "again.\n\n"
         "The link works once, for the next hour. If you didn't ask for this, "
         "ignore this email and your password stays the same.\n"
     )
@@ -126,7 +131,7 @@ def complete_reset(token: str, new_password: str) -> User:
     # The link went to their email, so it is theirs.
     if not user.email_verified_at:
         db.mark_email_verified(user.id, user.email)
-    # Anyone signed in with the old password is signed out.
-    db.logout_user(user.id)
+    # Anyone else using the account is signed out, and what they set up stops.
+    db.cut_off_access(user.id)
     logger.info("Password reset for user %s", user.id)
     return user

@@ -10,6 +10,11 @@ from app.db import db
 from app.user import User, TokenUser
 
 
+# Renewing a login (/refresh-token) can't keep it going longer than this after
+# the player really signed in, so a copied one runs out.
+MAX_SIGN_IN = timedelta(days=30)
+
+
 class JWTHandler:
     def __init__(
         self,
@@ -41,21 +46,33 @@ class JWTHandler:
         )
         self.public_keys[str(self.kid)] = self.public_key
 
-    def sign(self, user: User, parent: Optional[User] = None) -> str:
+    def sign(
+        self,
+        user: User,
+        parent: Optional[User] = None,
+        signed_in_at: Optional[datetime] = None,
+    ) -> str:
         """Sign a JWT token with a User. Returns the JWT string.
 
         ``parent``: a parent playing as their child account (``user``); the
         token says who they are, so they can switch back.
+        ``signed_in_at``: when they really signed in, if this only carries on
+        from an earlier login; now if not given.
         """
         now = datetime.now(timezone.utc)
         if getattr(user, "blocked_at", None):
             return self._sign_dead(user, now)
+        signed_in_at = signed_in_at or now
         payload = {
             "sub": user.username,
             "id": str(user.id),
             "iat": now,
             "iat_us": now.timestamp(),  # microsecond-precision float for invalidation checks
-            "exp": now + timedelta(hours=self.expiration_hours),
+            "auth_time": int(signed_in_at.timestamp()),
+            "exp": min(
+                now + timedelta(hours=self.expiration_hours),
+                signed_in_at + MAX_SIGN_IN,
+            ),
             "kid": str(self.kid),
         }
         if parent is not None:
@@ -109,6 +126,11 @@ class JWTHandler:
                 payload.get("id"),
                 iat=iat,
                 parent_id=payload.get("parent"),
+                signed_in_at=datetime.fromtimestamp(
+                    payload.get("auth_time", payload["iat"]), tz=timezone.utc
+                )
+                if "iat" in payload
+                else None,
             )
         except jwt.ExpiredSignatureError:
             return None

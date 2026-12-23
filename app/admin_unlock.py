@@ -1,0 +1,116 @@
+"""Unlocking admin powers.
+
+The login cookie is shared with every game on cheetahmoongames.com, so it
+can't be enough to use admin powers: a game that kept a copy could use them.
+An admin also needs their browser unlocked:
+
+1. ``send_link(user)``: email the admin a link to the admin page.
+2. ``unlock(user, token)``: the page sends the link's token back. If it's
+   theirs, unused and unexpired, returns the value for ``COOKIE_NAME``.
+3. ``is_unlocked(user, value)``: whether a request's cookie is a live one.
+
+The cookie has no Domain, so browsers send it to Bartenders only (and the
+``__Host-`` prefix makes them refuse one that another subdomain tries to set).
+Only hashes of the token and the cookie are stored, in ``email_verifications``.
+"""
+
+import html
+import logging
+import os
+import secrets
+from datetime import datetime, timedelta, timezone
+
+from app import email_sender, email_verification
+from app.db import db
+from app.user import User, UserValidationError
+
+logger = logging.getLogger(__name__)
+
+COOKIE_NAME = "__Host-bocadmin"
+LINK_LIFETIME = timedelta(hours=1)
+SESSION_LIFETIME = timedelta(hours=12)
+LOCKED = "Confirm it's you before using admin powers."
+INVALID_LINK = "This link has expired or has already been used. Ask for a new one."
+
+
+def _email(user: User, url: str) -> tuple[str, str, str]:
+    subject = "Unlock your Bartenders admin page"
+    name = html.escape(user.username or "")
+    link = html.escape(url, quote=True)
+    body_html = f"""<!doctype html>
+<html><body style="margin:0;padding:24px;background:#0d0f1c;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#f1f2f8">
+<div style="max-width:480px;margin:0 auto;background:#1b2038;border:1px solid #2c3354;border-radius:12px;padding:28px">
+<h1 style="margin:0 0 16px;font-size:22px">Unlock the admin page</h1>
+<p style="margin:0 0 16px;line-height:1.5">Hi {name}, someone signed in to your account asked to use its admin powers.</p>
+<p style="margin:0 0 16px;line-height:1.5"><strong>If this wasn't you, don't click the button.</strong> Reset your password, as someone else may be using your account.</p>
+<p style="margin:0 0 24px"><a href="{link}" style="display:inline-block;background:#f3d36b;color:#1a1405;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:6px">Unlock the admin page</a></p>
+<p style="margin:0 0 8px;color:#a6acc8;font-size:14px;line-height:1.5">The link works once, for the next hour. It unlocks the browser you open it in for 12 hours.</p>
+<p style="margin:0;color:#a6acc8;font-size:13px;word-break:break-all">{link}</p>
+</div></body></html>"""
+    body_text = (
+        f"Hi {user.username},\n\n"
+        "Someone signed in to your account asked to use its admin powers.\n\n"
+        "If this wasn't you, don't open the link. Reset your password, as "
+        "someone else may be using your account.\n\n"
+        f"If it was you, unlock the admin page here:\n\n{url}\n\n"
+        "The link works once, for the next hour. It unlocks the browser you "
+        "open it in for 12 hours.\n"
+    )
+    return subject, body_html, body_text
+
+
+def _store(user: User, purpose: str, lifetime: timedelta) -> str:
+    token = secrets.token_urlsafe(32)
+    db.add_email_verification(
+        user.id,
+        user.email,
+        email_verification._hash(token),
+        datetime.now(timezone.utc) + lifetime,
+        purpose=purpose,
+    )
+    return token
+
+
+def send_link(user: User) -> None:
+    """Raises UserValidationError with a message for the player."""
+    if not user.email:
+        raise UserValidationError(email_verification.NO_EMAIL)
+    if email_verification._too_many(user):
+        raise UserValidationError(email_verification.TOO_MANY)
+    token = _store(user, "admin_unlock", LINK_LIFETIME)
+    base = os.getenv("ADMIN_URL", "https://bartenders.cheetahmoongames.com/admin")
+    # After the #, so it's never sent to a server or kept in its logs.
+    subject, body_html, body_text = _email(user, f"{base}#unlock={token}")
+    if email_sender.send_email(
+        user.email, user.username, subject, body_html, body_text
+    ):
+        logger.info("Sent admin %s a link to unlock the admin page", user.id)
+
+
+def _live(user: User, token, purpose: str) -> dict | None:
+    """The live row for ``token``, if it's this admin's."""
+    if not isinstance(token, str) or not token or len(token) > 200:
+        return None
+    row = db.get_email_verification(email_verification._hash(token))
+    if (
+        not row
+        or row["purpose"] != purpose
+        or str(row["user_id"]) != str(user.id)
+        or row.get("used_at")
+        or datetime.fromisoformat(row["expires_at"]) <= datetime.now(timezone.utc)
+    ):
+        return None
+    return row
+
+
+def unlock(user: User, token: str) -> str:
+    """The unlock cookie's value, for the token from a link sent to ``user``."""
+    row = _live(user, token, "admin_unlock")
+    if not user.is_admin or not row or not db.use_email_verification(row["id"]):
+        raise UserValidationError(INVALID_LINK)
+    logger.info("Admin %s unlocked the admin page", user.id)
+    return _store(user, "admin_session", SESSION_LIFETIME)
+
+
+def is_unlocked(user: User, cookie: str | None) -> bool:
+    return bool(user.is_admin and _live(user, cookie, "admin_session"))

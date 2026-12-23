@@ -77,3 +77,12 @@ Feature: Forgotten password
     Then the response status should be 200
     When the player uses the second link with the new password "Another3pass"
     Then the response status should be 400
+
+  Scenario: Resetting the password ends what someone else set up on the account
+    Given the player's account gets notifications on a device
+    And the player has an AI bot with a token
+    And the player has asked for a reset link
+    When the player uses the link with the new password "NewPassword2"
+    Then the response status should be 200
+    And no device gets the account's notifications
+    And the AI bot's token is revoked

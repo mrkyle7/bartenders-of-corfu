@@ -15,6 +15,7 @@ from app.logging_config import setup_logging, CanonicalLogMiddleware
 from app.db import db
 from app import push
 from app import presence
+from app import admin_unlock
 from app import password_reset
 from app import email_verification
 from app import google_sign_in
@@ -86,7 +87,11 @@ async def refresh_token(request: Request):
     user = userManager.get_user(token_user.id)
     if not user:
         return JSONResponse(status_code=401, content={"error": "User not found"})
-    token = jwt_handler.sign(user)
+    # Still a parent playing as their child, and still from when they signed in.
+    parent = (
+        userManager.get_user(token_user.parent_id) if token_user.parent_id else None
+    )
+    token = jwt_handler.sign(user, parent, token_user.signed_in_at)
     response = JSONResponse(content={"ok": True})
     set_auth_cookie(response, token)
     return response
@@ -139,6 +144,37 @@ def _verify_token(request: Request) -> TokenUser | None:
     return jwt_handler.verify(token)
 
 
+def _signed_out_since(user, token_user: TokenUser) -> bool:
+    """Whether ``user`` signed out at or after the login was made."""
+    if token_user.iat is None or not user.logged_out_at:
+        return False
+    try:
+        at = datetime.fromisoformat(user.logged_out_at)
+    except (ValueError, TypeError):
+        return False
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=timezone.utc)
+    return token_user.iat <= at
+
+
+def _admin_locked(token_user: TokenUser, request: Request) -> JSONResponse | None:
+    """None if the player may use admin powers here (or isn't an admin, which
+    the caller refuses). The login cookie isn't enough: see admin_unlock."""
+    user = userManager.get_user(token_user.id)
+    if not user or not user.is_admin:
+        return None
+    # Another game's page can make an unlocked admin's browser send requests.
+    origin = request.headers.get("origin")
+    if (origin and origin != _public_origin(request)) or not admin_unlock.is_unlocked(
+        user, request.cookies.get(admin_unlock.COOKIE_NAME)
+    ):
+        return JSONResponse(
+            status_code=403,
+            content={"error": admin_unlock.LOCKED, "admin_locked": True},
+        )
+    return None
+
+
 def _require_auth(request: Request) -> tuple[TokenUser | None, JSONResponse | None]:
     """Return (token_user, None) on success or (None, error_response) on failure.
 
@@ -164,24 +200,29 @@ def _require_auth(request: Request) -> tuple[TokenUser | None, JSONResponse | No
     # Server-side invalidation: reject tokens whose issue time is at or before the
     # last logout. iat_us in the JWT is a float with microsecond precision so that
     # tokens issued after a logout are distinguishable even within the same second.
-    if token_user.iat is not None:
-        user = blocked_user
-        if user and user.logged_out_at:
-            try:
-                logged_out_dt = datetime.fromisoformat(user.logged_out_at)
-                if logged_out_dt.tzinfo is None:
-                    logged_out_dt = logged_out_dt.replace(tzinfo=timezone.utc)
-                if token_user.iat <= logged_out_dt:
-                    response = JSONResponse(
-                        status_code=401,
-                        content={
-                            "error": "Token has been invalidated. Please log in again."
-                        },
-                    )
-                    clear_auth_cookie(response)
-                    return None, response
-            except (ValueError, TypeError):
-                pass
+    if blocked_user and _signed_out_since(blocked_user, token_user):
+        response = JSONResponse(
+            status_code=401,
+            content={"error": "Token has been invalidated. Please log in again."},
+        )
+        clear_auth_cookie(response)
+        return None, response
+
+    # A parent playing as their child: signing the parent out (or blocking or
+    # closing their account) ends it too.
+    if token_user.parent_id is not None:
+        parent = userManager.get_user(token_user.parent_id)
+        if (
+            not parent
+            or parent.status != "active"
+            or parent.blocked_at
+            or _signed_out_since(parent, token_user)
+        ):
+            response = JSONResponse(
+                status_code=401, content={"error": "Authentication required"}
+            )
+            clear_auth_cookie(response)
+            return None, response
 
     # Someone using Bartenders' game API is playing (app/activity.py).
     if request.url.path.startswith("/v1/games"):
@@ -1256,16 +1297,22 @@ async def family_unask(body: FamilyEmail, request: Request):
 
 
 @app.post("/v1/family/answer")
-async def family_answer(body: FamilyAnswer, request: Request):
+async def family_answer(
+    body: FamilyAnswer, request: Request, background_tasks: BackgroundTasks
+):
     """A child's yes or no to a parent asking for them."""
     user, err = _family_user(request)
     if err:
         return err
-    return await asyncio.to_thread(
+    response = await asyncio.to_thread(
         _family_answer,
         user,
         lambda: family.answer(user, body.parent, body.allow, db),
     )
+    if body.allow and response.status_code == 200:
+        background_tasks.add_task(family.tell_child, user, body.parent, db)
+        response.background = background_tasks
+    return response
 
 
 @app.post("/v1/family/remove")
@@ -1321,7 +1368,7 @@ async def family_switch(body: FamilyRemove, request: Request):
     logger.info("User %s switched to their child account %s", user, child)
     activity.report(child.id, child.username, activity.SIGN_IN)
     response = JSONResponse(content=child.to_dict())
-    set_auth_cookie(response, jwt_handler.sign(child, parent=user))
+    set_auth_cookie(response, jwt_handler.sign(child, user, token_user.signed_in_at))
     return response
 
 
@@ -1525,6 +1572,7 @@ async def delete_account(request: Request):
 @app.post("/v1/users/{user_id}/deactivate")
 async def deactivate_user(user_id: str, request: Request):
     token_user, err = _require_auth(request)
+    err = err or _admin_locked(token_user, request)
     if err:
         return err
     try:
@@ -1545,6 +1593,7 @@ async def deactivate_user(user_id: str, request: Request):
 @app.post("/v1/users/{user_id}/reactivate")
 async def reactivate_user(user_id: str, request: Request):
     token_user, err = _require_auth(request)
+    err = err or _admin_locked(token_user, request)
     if err:
         return err
     try:
@@ -1564,6 +1613,7 @@ async def reactivate_user(user_id: str, request: Request):
 
 def _block_change(user_id: str, request: Request, action: str):
     token_user, err = _require_auth(request)
+    err = err or _admin_locked(token_user, request)
     if err:
         return err
     try:
@@ -1594,9 +1644,64 @@ async def unblock_user(user_id: str, request: Request):
     return _block_change(user_id, request, "unblock")
 
 
+def _admin_user(request: Request):
+    """(user, None) for a signed-in admin, unlocked or not, or (None, error)."""
+    token_user, err = _require_auth(request)
+    if err:
+        return None, err
+    user = userManager.get_user(token_user.id)
+    if not user or not user.is_admin or user.status != "active":
+        return None, JSONResponse(
+            status_code=403, content={"error": "Admin access required"}
+        )
+    return user, None
+
+
+@app.post("/v1/admin/unlock")
+async def admin_send_unlock(request: Request):
+    """Emails the admin a link that unlocks their admin page."""
+    user, err = _admin_user(request)
+    if err:
+        return err
+    try:
+        await asyncio.to_thread(admin_unlock.send_link, user)
+    except UserValidationError as e:
+        return JSONResponse(status_code=400, content={"error": str(e)})
+    return JSONResponse(status_code=202, content={"message": "Email sent"})
+
+
+class AdminUnlock(BaseModel):
+    token: str
+
+
+@app.post("/v1/admin/unlock/confirm")
+async def admin_confirm_unlock(body: AdminUnlock, request: Request):
+    """Unlocks admin powers in this browser, from the emailed link."""
+    user, err = _admin_user(request)
+    if err:
+        return err
+    try:
+        value = await asyncio.to_thread(admin_unlock.unlock, user, body.token)
+    except UserValidationError as e:
+        return JSONResponse(status_code=400, content={"error": str(e)})
+    response = JSONResponse(content={"ok": True})
+    # No domain: this must never be sent to another game.
+    response.set_cookie(
+        key=admin_unlock.COOKIE_NAME,
+        value=value,
+        httponly=True,
+        secure=True,
+        samesite="Strict",
+        path="/",
+        max_age=int(admin_unlock.SESSION_LIFETIME.total_seconds()),
+    )
+    return response
+
+
 @app.get("/v1/admin/users")
 async def admin_list_users(request: Request):
     token_user, err = _require_auth(request)
+    err = err or _admin_locked(token_user, request)
     if err:
         return err
     admin = userManager.get_user(token_user.id)
