@@ -40,13 +40,18 @@ entity User {
     email_verified_at: Timestamp?
 }
 
--- A one-time link emailed to verify an address. `email` is the account's own
--- email, or a new one the player is changing to. Only a hash of the token is
--- stored.
+-- A one-time link emailed to a player. `email` is where it was sent. Only a
+-- hash of the token is stored. `purpose` is what clicking it does:
+--   verify          verify the account's email, or change to a new one
+--   approve_change  the current email approves changing to new_email
+--   delete_account  delete the account
 entity EmailVerification {
     user: User
     email: String
     token_hash: String
+    purpose: verify | approve_change | delete_account
+    new_email: String?      -- approve_change only
+    approved_by: String?    -- on a verify link for a new email: the email that approved it
     expires_at: Timestamp   -- created_at + 24.hours
     used_at: Timestamp?
     created_at: Timestamp
@@ -102,7 +107,9 @@ rule LoginUser {
             SessionIssued(user: user)
 }
 
--- At most 3 links per account per hour; more are silently not sent.
+-- At most 3 links per account per hour. More are silently not sent when signing
+-- in, and refused when changing the email or deleting the account. The link to
+-- a new email, sent after an approval, isn't held to the limit.
 rule VerificationEmailSent {
     when: VerificationEmailSent(user, email)
     ensures: EmailVerification.created(
@@ -118,7 +125,9 @@ rule VerifyEmail {
     when: VerifyEmail(token)
     requires: link: EmailVerification where token_hash = sha256(token)
     requires: link.used_at = null and link.expires_at > now
+    requires: link.purpose = verify
     requires: link.user.status = active
+    requires: link.email = link.user.email or link.approved_by = link.user.email
     requires: not exists User where email = link.email and id != link.user.id
     ensures: link.used_at = now
     ensures: link.user.email = link.email
@@ -133,13 +142,32 @@ rule VerifyEmail {
 }
 
 rule ChangeEmail {
-    -- The email only changes when the link sent to the new address is clicked.
+    -- Being signed in isn't enough: the current email must approve the change
+    -- first, then the new one must be verified.
     when: ChangeEmail(requester: TokenUser, new_email)
     requires: u: User where id = requester.id and status = active
     requires: not exists User where email = new_email and id != u.id
     ensures:
-        if new_email != u.email or u.email_verified_at = null:
-            VerificationEmailSent(user: u, email: new_email)
+        if new_email != u.email:
+            EmailVerification.created(user: u, email: u.email,
+                purpose: approve_change, new_email: new_email)
+            -- and its link is sent to u.email
+        else if u.email_verified_at = null:
+            VerificationEmailSent(user: u, email: u.email)
+}
+
+rule ApproveEmailChange {
+    -- Signs nobody in.
+    when: VerifyEmail(token)
+    requires: link: EmailVerification where token_hash = sha256(token)
+    requires: link.purpose = approve_change
+    requires: link.used_at = null and link.expires_at > now
+    requires: link.user.status = active
+    requires: link.email = link.user.email
+    requires: not exists User where email = link.new_email and id != link.user.id
+    ensures: link.used_at = now
+    ensures: VerificationEmailSent(user: link.user, email: link.new_email,
+        approved_by: link.user.email)
 }
 
 -- SessionIssued is chained by registration and login to produce a token cookie.
@@ -177,11 +205,26 @@ rule ChangePassword {
     ensures: u.password_changed_at = now
 }
 
+rule RequestDeleteAccount {
+    when: DeleteAccount(requester: TokenUser)
+    requires: user: User where id = requester.id and status = active
+    ensures: EmailVerification.created(user: user, email: user.email,
+        purpose: delete_account)
+        -- and its link is sent to user.email
+}
+
 rule DeleteAccount {
     -- Users delete their own account. PII is removed; the ID is kept so that
     -- game history (which references user IDs) remains intact.
-    when: DeleteAccount(requester: TokenUser)
-    requires: user: User where id = requester.id and status = active
+    -- Being signed in only asks for the link; clicking it in the email deletes
+    -- the account.
+    when: ConfirmDeleteAccount(token)
+    requires: link: EmailVerification where token_hash = sha256(token)
+    requires: link.purpose = delete_account
+    requires: link.used_at = null and link.expires_at > now
+    requires: user: User where id = link.user.id and status = active
+    requires: link.email = user.email
+    ensures: link.used_at = now
     ensures: user.status = deleted
     ensures: user.username = null
     ensures: user.email = null

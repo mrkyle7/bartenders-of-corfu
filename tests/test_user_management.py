@@ -2,8 +2,10 @@
 Integration tests for the full user management spec using FastAPI TestClient.
 """
 
+import re
 import time
 import unittest
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from uuid import UUID
@@ -40,6 +42,18 @@ class UserManagementTestCase(unittest.TestCase):
             "id", user_id
         ).execute()
 
+    def _delete_account(self, token):
+        """Asks to delete the account and clicks the emailed link."""
+        with patch("app.email_sender.send_email", return_value=True) as send:
+            resp = self.client.delete("/v1/users/me", cookies=self._auth(token))
+        self.assertEqual(resp.status_code, 202, resp.text)
+        link = re.search(r"token=([\w\-]+)", send.call_args.args[4]).group(1)
+        return self.client.post(
+            "/v1/auth/delete-account/confirm",
+            json={"token": link},
+            cookies=self._auth(token),
+        )
+
 
 class TestUserListRequiresAuth(UserManagementTestCase):
     def test_list_users_unauthenticated(self):
@@ -61,7 +75,7 @@ class TestUserListRequiresAuth(UserManagementTestCase):
         reg = self._register(username, f"{username}@example.com")
         token = self._token(reg)
 
-        self.client.delete("/v1/users/me", cookies=self._auth(token))
+        self.assertEqual(self._delete_account(token).status_code, 200)
 
         # Use a different user to list
         other = _unique("other")
@@ -111,7 +125,7 @@ class TestLoginBlocked(UserManagementTestCase):
         reg = self._register(username, f"{username}@example.com")
         token = self._token(reg)
 
-        self.client.delete("/v1/users/me", cookies=self._auth(token))
+        self.assertEqual(self._delete_account(token).status_code, 200)
 
         resp = self._login(username)
         self.assertEqual(resp.status_code, 401)
@@ -238,7 +252,7 @@ class TestDeleteAccount(UserManagementTestCase):
         reg = self._register(username, f"{username}@example.com")
         token = self._token(reg)
 
-        resp = self.client.delete("/v1/users/me", cookies=self._auth(token))
+        resp = self._delete_account(token)
         self.assertEqual(resp.status_code, 200)
 
     def test_delete_requires_auth(self):
@@ -250,7 +264,7 @@ class TestDeleteAccount(UserManagementTestCase):
         reg = self._register(username, f"{username}@example.com")
         token = self._token(reg)
 
-        self.client.delete("/v1/users/me", cookies=self._auth(token))
+        self.assertEqual(self._delete_account(token).status_code, 200)
 
         resp = self._login(username)
         self.assertEqual(resp.status_code, 401)
@@ -260,7 +274,7 @@ class TestDeleteAccount(UserManagementTestCase):
         reg = self._register(username, f"{username}@example.com")
         token = self._token(reg)
 
-        resp = self.client.delete("/v1/users/me", cookies=self._auth(token))
+        resp = self._delete_account(token)
         self.assertEqual(resp.status_code, 200)
         # FastAPI delete_cookie sets the cookie to empty; verify the Set-Cookie header
         set_cookie = resp.headers.get("set-cookie", "")

@@ -1006,14 +1006,34 @@ class EmailVerificationConfirm(BaseModel):
 
 @app.post("/v1/auth/verify-email/confirm")
 async def confirm_email_verification(body: EmailVerificationConfirm):
-    """Verifies an email from an emailed link and signs the player in."""
+    """Verifies an email from an emailed link and signs the player in.
+
+    A link that approves changing the email signs nobody in: it answers
+    ``approved`` and the ``new_email``, which has been sent the next link.
+    """
     try:
-        user = email_verification.complete(body.token)
+        user = await asyncio.to_thread(email_verification.complete, body.token)
     except UserValidationError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
+    if isinstance(user, email_verification.ChangeApproved):
+        return JSONResponse(content={"approved": True, "new_email": user.new_email})
     response = JSONResponse(content=_signed_in_body(user), status_code=200)
     set_auth_cookie(response, jwt_handler.sign(user))
     activity.report(user.id, user.username, activity.SIGN_IN)
+    return response
+
+
+@app.post("/v1/auth/delete-account/confirm")
+async def confirm_account_deletion(body: EmailVerificationConfirm, request: Request):
+    """Deletes an account from the link emailed to it."""
+    try:
+        user = await asyncio.to_thread(email_verification.complete_deletion, body.token)
+    except UserValidationError as e:
+        return JSONResponse(status_code=400, content={"error": str(e)})
+    response = JSONResponse(content={"deleted": True})
+    signed_in = _verify_token(request)
+    if signed_in and str(signed_in.id) == str(user.id):
+        clear_auth_cookie(response)
     return response
 
 
@@ -1436,7 +1456,9 @@ class ChangeEmailRequest(BaseModel):
 
 @app.patch("/v1/users/me/email")
 async def change_email(body: ChangeEmailRequest, request: Request):
-    """Emails a link to the new address; the email changes when it's clicked."""
+    """Emails the current address a link to approve the change. Once that's
+    clicked, the new address gets a link, and clicking that changes the email.
+    ``approve_first`` says the current address was asked."""
     token_user, err = _require_auth(request)
     if err:
         return err
@@ -1453,7 +1475,15 @@ async def change_email(body: ChangeEmailRequest, request: Request):
         if sent:
             logger.info("Email change asked for by user %s", token_user.username)
         return JSONResponse(
-            content={"message": "Verification email sent", "pending": sent}
+            content={
+                "message": "Verification email sent",
+                "pending": sent,
+                "approve_first": bool(
+                    sent
+                    and user.email
+                    and user.email.lower() != body.new_email.strip().lower()
+                ),
+            }
         )
     except UserValidationError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
@@ -1466,6 +1496,8 @@ async def change_email(body: ChangeEmailRequest, request: Request):
 
 @app.delete("/v1/users/me")
 async def delete_account(request: Request):
+    """Emails the account a link that deletes it. Being signed in isn't
+    enough: nothing is deleted until the link is clicked."""
     token_user, err = _require_auth(request)
     if err:
         return err
@@ -1473,11 +1505,14 @@ async def delete_account(request: Request):
     if no:
         return no
     try:
-        userManager.delete_user(token_user.id)
-        logger.info("Account deleted for user %s", token_user.username)
-        response = JSONResponse(content={"message": "Account deleted"})
-        clear_auth_cookie(response)
-        return response
+        user = userManager.get_user(token_user.id)
+        if not user or user.status != "active":
+            raise UserValidationError("User not found or account is not active")
+        await asyncio.to_thread(email_verification.request_deletion, user)
+        return JSONResponse(
+            status_code=202,
+            content={"message": "Confirmation email sent", "pending": True},
+        )
     except UserValidationError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
     except Exception:

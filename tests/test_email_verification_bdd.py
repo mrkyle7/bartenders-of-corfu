@@ -309,3 +309,99 @@ def is_new(ctx):
 @then("the player's email is the second new one")
 def is_second(ctx):
     assert _email_now(ctx) == _address(ctx, "second")
+
+
+# ── Approving a change of email, and deleting an account ───────
+
+APPROVE = "Approve your new Cheetah Moon email"
+DELETE = "Confirm deleting your Cheetah Moon account"
+
+
+def _last(ctx, subject: str) -> dict:
+    return [m for m in ctx["outbox"] if m["subject"] == subject][-1]
+
+
+def _confirm_deletion(ctx, token: str):
+    ctx["resp"] = _client.post("/v1/auth/delete-account/confirm", json={"token": token})
+
+
+@given("the player has approved the change")
+def has_approved(ctx):
+    assert _confirm(ctx, _token(_last(ctx, APPROVE))).status_code == 200
+
+
+@given("a link to a new address was sent without an approval")
+def unapproved_link(ctx):
+    user = db.get_user_by_username(ctx["username"])
+    email_verification._send(user, _address(ctx, "new"), None)
+
+
+@given("the account's email has since changed")
+def changed_since(ctx):
+    user = db.get_user_by_username(ctx["username"])
+    assert db.change_verified_email(user.id, _address(ctx, "since"))
+
+
+@given("the player has asked to delete their account")
+@when("the player asks to delete their account")
+def asks_to_delete(ctx):
+    ctx["resp"] = _client.delete("/v1/users/me", cookies={"userjwt": ctx["cookie"]})
+    assert ctx["resp"].status_code == 202, ctx["resp"].text
+
+
+@when("the player approves the change")
+def approves(ctx):
+    _confirm(ctx, _token(_last(ctx, APPROVE)))
+
+
+@when("the player uses that link")
+def uses_that_link(ctx):
+    _confirm(ctx, _token(ctx["outbox"][-1]))
+
+
+@when(parsers.parse("the player asks to change their email {n:d} times"))
+def asks_many(ctx, n):
+    for i in range(n):
+        _change_email(ctx, _address(ctx, f"new{i}"))
+
+
+@when("the player confirms the deletion")
+def confirms_deletion(ctx):
+    _confirm_deletion(ctx, _token(_last(ctx, DELETE)))
+
+
+@when("the deletion link is used to verify an email")
+def deletion_as_verify(ctx):
+    _confirm(ctx, _token(_last(ctx, DELETE)))
+
+
+@when("the approval link is used to delete the account")
+def approval_as_deletion(ctx):
+    _confirm_deletion(ctx, _token(_last(ctx, APPROVE)))
+
+
+@then("only the current address is emailed, to approve the change")
+def only_current(ctx):
+    assert [(m["to"], m["subject"]) for m in ctx["outbox"]] == [(ctx["email"], APPROVE)]
+    assert ctx["resp"].json()["approve_first"] is True
+    assert _address(ctx, "new") in ctx["outbox"][0]["text"]
+
+
+@then("the current address is emailed to confirm the deletion")
+def deletion_email(ctx):
+    assert [(m["to"], m["subject"]) for m in ctx["outbox"]] == [(ctx["email"], DELETE)]
+    assert (
+        "https://cheetahmoongames.com/delete-account?token="
+        in _last(ctx, DELETE)["text"]
+    )
+
+
+@then(parsers.parse("{n:d} emails are sent"))
+def count_sent(ctx, n):
+    assert len(ctx["outbox"]) == n
+
+
+@then("the player's account is gone")
+def account_gone(ctx):
+    assert _log_in(ctx).status_code == 401
+    assert db.get_user_by_username(ctx["username"]) is None
