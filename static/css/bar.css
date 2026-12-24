@@ -1271,7 +1271,7 @@ button.mouth.is-target .lips { animation: lips-open 1.6s ease-in-out infinite; }
     position: fixed;
     left: 50%;
     bottom: 16px;
-    z-index: 40;
+    z-index: 60; /* over the end screen too */
     display: grid;
     gap: 8px;
     width: min(520px, calc(100vw - 32px));
@@ -1329,6 +1329,8 @@ button.mouth.is-target .lips { animation: lips-open 1.6s ease-in-out infinite; }
 .breakdown .bd-line { display: flex; justify-content: space-between; gap: 12px; }
 .breakdown .bd-parts { padding-left: 16px; opacity: 0.9; }
 .ending-how { margin: -6px 0 0; font: 600 17px/1.35 var(--ui); }
+.ending-rematch { margin: 0; font: 700 17px/1.35 var(--ui); }
+.ending-rematch:empty, #endingRematchButton:empty { display: none; }
 .ending-buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 
 /* ─── Smaller screens ─────────────────────────────────────────────────── */

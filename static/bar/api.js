@@ -74,6 +74,7 @@ export const api = {
     reserveOrder: (id, cardId) => post(`/v1/games/${id}/actions/reserve-order`, { card_id: cardId }),
     endTurn: (id) => post(`/v1/games/${id}/actions/end-turn`),
     quit: (id) => post(`/v1/games/${id}/actions/quit`),
+    rematch: (id) => post(`/v1/games/${id}/rematch`),
     cancel: (id) => post(`/v1/games/${id}/cancel`),
     proposeUndo: (id) => post(`/v1/games/${id}/undo`),
     voteUndo: (id, requestId, vote) => post(`/v1/games/${id}/undo/vote`, { request_id: requestId, vote }),

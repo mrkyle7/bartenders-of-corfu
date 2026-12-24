@@ -2,6 +2,7 @@ import os
 import logging
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
+from postgrest.exceptions import APIError
 from supabase import create_client, Client
 from app.game import Game, Status
 from app.GameState import GameState
@@ -847,22 +848,37 @@ class Db:
 
     _GAME_COLUMNS = "id, host, players, status, latest_state, created_at, seats"
 
-    def create_game(self, game: Game):
-        """Create a game in the database"""
-        (
+    def create_game(self, game: Game, rematch_of: UUID | None = None) -> bool:
+        """Create a game in the database. False if it's to be the rematch of a
+        game that already has one."""
+        row = {
+            "id": str(game.id),
+            "host": str(game.host),
+            "players": [str(id) for id in game.players],
+            "status": game.status.name,
+            "latest_state": game.game_state.to_dict(),
+            "seats": game.seats,
+        }
+        if rematch_of is not None:
+            row["rematch_of"] = str(rematch_of)
+        try:
+            self.supabase.table("games").insert(row).execute()
+        except APIError as e:
+            if rematch_of is not None and e.code == "23505":  # unique_violation
+                return False
+            raise
+        return True
+
+    def get_rematch(self, game_id: UUID) -> Game | None:
+        """The rematch of a finished game, unless that's over too."""
+        response = (
             self.supabase.table("games")
-            .insert(
-                {
-                    "id": str(game.id),
-                    "host": str(game.host),
-                    "players": [str(id) for id in game.players],
-                    "status": game.status.name,
-                    "latest_state": game.game_state.to_dict(),
-                    "seats": game.seats,
-                }
-            )
+            .select(self._GAME_COLUMNS)
+            .eq("rematch_of", str(game_id))
+            .neq("status", "ENDED")
             .execute()
         )
+        return self.game_response_to_game(response.data[0]) if response.data else None
 
     @staticmethod
     def game_response_to_game(game_data) -> Game:

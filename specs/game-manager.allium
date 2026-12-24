@@ -22,6 +22,7 @@ entity Game {
     created_at: Timestamp
     seats: 2 | 3 | 4 | null -- how many the host wants; null: up to max_players,
                             -- and only the host starts it
+    rematch_of: Game | null -- the finished game this one follows
 
     -- Internal game state (bag contents, player sheets, turn order, winner) is
     -- owned by the game logic spec. It is persisted alongside the game record
@@ -127,6 +128,30 @@ rule CloseInvite {
     ensures: if requester.id = invite.player.id:
         invite.status = declined and the host is notified
     ensures: otherwise: invite.status = withdrawn
+}
+
+rule Rematch {
+    -- Any player of a finished game. The first to ask hosts the rematch.
+    when: Rematch(requester: auth/TokenUser, game_id: UUID)
+    requires: old: Game where id = game_id
+    requires: requester.id in old.players
+    requires: old.status = ended and old was started before it ended
+    let current = Game where rematch_of = old and status != ended   -- at most one
+    ensures: if current = null:
+        returning = the other players of old whose accounts are active; an AI
+            bot only if its owner is the requester or returning too
+        Game.created(host: requester.id, players: { requester.id }, status: new,
+            seats: max(2, 1 + returning.count), rematch_of: old,
+            same game modes as old)
+        InviteFriend for each human in returning  -- told "<host> wants a rematch!",
+            unless they're looking at old, which shows it
+        JoinGame for each built-in bot and each AI bot of the requester's
+    ensures: if current != null and requester.id not in current.players:
+        requires: current.status = new
+        JoinGame(requester, current.id)
+        JoinGame for each AI bot of the requester's that played in old
+    ensures: the requester is taken to the rematch
+    -- The invitations count towards max_invites_per_day.
 }
 
 rule NotifyLobby {

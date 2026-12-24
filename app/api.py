@@ -20,7 +20,7 @@ from app import password_reset
 from app import email_verification
 from app import google_sign_in
 from app import activity
-from app import breaks, family, invites, usage
+from app import breaks, family, invites, rematch, usage
 from app import ai_bots
 from app import discovery
 from app.mcp_auth import Denied, McpAuth, oauth_enabled
@@ -489,6 +489,14 @@ async def get_game(game_id: str, request: Request):
                     {"id": str(i), "username": names.get(i) or "A player"}
                     for i in waiting
                 ]
+        elif game.status == Status.ENDED:
+            again = db.get_rematch(game.id)
+            result["rematch"] = again and {
+                "id": str(again.id),
+                "host": str(again.host),
+                "status": again.status.name,
+                "joined": token_user.id in again.players,
+            }
         return JSONResponse(content=result)
     except Exception:
         logger.exception("Failed to validate user on get game")
@@ -566,6 +574,40 @@ async def join_game(game_id: str, request: Request):
     except Exception:
         logger.exception("Error joining game")
         return JSONResponse(status_code=500, content={"error": "Failed to join game"})
+
+
+@app.post("/v1/games/{game_id}/rematch")
+async def rematch_game(game_id: str, request: Request):
+    """Play a finished game again with the same players (app/rematch.py).
+
+    Answers with the new game's ID, or that of the rematch another player has
+    already asked for, which this player joins.
+    """
+    token_user, err = _require_auth(request)
+    if err:
+        return err
+    try:
+        old_id = UUID(game_id)
+        again = rematch.rematch(gameManager, token_user.id, old_id)
+    except GameException as e:
+        return JSONResponse(status_code=e.status_code, content={"error": str(e)})
+    except ValueError:
+        return JSONResponse(status_code=404, content={"error": "Game not found"})
+    except Exception:
+        logger.exception("Error setting up a rematch of %s", game_id)
+        return JSONResponse(
+            status_code=500, content={"error": "Failed to set up the rematch"}
+        )
+    logger.info(
+        "%s has a rematch of %s: %s", token_user.username, game_id, again.game_id
+    )
+    for player in again.invited:
+        # Anyone still looking at the old game sees it on the end screen
+        if not presence.is_watching(old_id, player.id):
+            _notify_invited(player, again.game_id, token_user.id, "wants a rematch!")
+    if again.joined:
+        _notify_joined(again.game_id, token_user.id)
+    return JSONResponse(content={"id": str(again.game_id)})
 
 
 # ─── Inviting friends, and how many play (app/invites.py) ────────────────────
@@ -1983,14 +2025,16 @@ def _name(user_id) -> str:
     return (user.username if user else None) or "Someone"
 
 
-def _notify_invited(friend, game_id: UUID, host_id: UUID) -> str:
+def _notify_invited(
+    friend, game_id: UUID, host_id: UUID, says: str = "has invited you to a game!"
+) -> str:
     """Tells a friend they're invited. Returns how: push, email or none."""
     try:
         host = _name(host_id)
         if _send_to_user(
             friend.id,
             "Bartenders of Corfu",
-            f"{host} has invited you to a game!",
+            f"{host} {says}",
             game_id,
         ):
             return "push"
