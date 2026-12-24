@@ -7,6 +7,8 @@ use "./user-management.allium" as auth
 
 config {
     max_players: Integer = 4
+    max_invites_per_day: Integer = 30       -- new invitations one host can send
+    invite_email_every: Duration = 1.day    -- per invited player
     min_players_to_start: Integer = 2
     list_page_size_default: Integer = 20
     list_page_size_max: Integer = 100
@@ -18,6 +20,8 @@ entity Game {
     players: Set<UUID>      -- all current members; always includes the host
     status: new | started | ended
     created_at: Timestamp
+    seats: 2 | 3 | 4 | null -- how many the host wants; null: up to max_players,
+                            -- and only the host starts it
 
     -- Internal game state (bag contents, player sheets, turn order, winner) is
     -- owned by the game logic spec. It is persisted alongside the game record
@@ -28,20 +32,31 @@ entity Game {
     game_state: GameState   -- opaque here; see: game.allium (not yet written)
 
     -- Derived
-    is_full: players.count >= config.max_players
+    capacity: seats ?? config.max_players
+    is_full: players.count >= capacity
     is_joinable: status = new and not is_full
+    pending_invites: Invites where game = this and status = pending
+}
+
+entity Invite {
+    -- One per game and player, kept once answered so nobody is told twice.
+    game: Game
+    player: auth/User
+    invited_by: auth/User
+    status: pending | joined | declined | withdrawn
 }
 
 -- ─── Rules ───────────────────────────────────────────────────────────────────
 
 rule CreateGame {
-    when: CreateGame(creator: auth/TokenUser)
+    when: CreateGame(creator: auth/TokenUser, seats: 2 | 3 | 4 | null)
     requires: user: auth/User where id = creator.id and status = active
     ensures: Game.created(
         id: new_uuid,
         host: creator.id,
         players: { creator.id },
         status: new,
+        seats: seats,
         created_at: now
     )
     -- Host is automatically the first and only player at creation.
@@ -54,8 +69,15 @@ rule JoinGame {
     requires: game: Game where id = game_id
     requires: game.status = new
     requires: joiner.id not in game.players      -- a player may join a given game only once
-    requires: not game.is_full                   -- enforces max_players cap
+    requires: not game.is_full                   -- enforces the capacity
+    requires: game.players.count
+        + (game.pending_invites where player.id != joiner.id).count
+        < game.capacity                          -- invited friends' seats are kept
     ensures: game.players = game.players + { joiner.id }
+    ensures: joiner's Invite to game, if any: status = joined
+    ensures: if game.seats != null and game.players.count >= game.seats:
+        GameStarts(game, by: joiner)             -- everyone the host wanted is here
+    -- Seating a bot counts as joining, by the player who seated it.
     -- A player may be a member of multiple games simultaneously;
     -- the once-only constraint is per game, not per player globally.
 }
@@ -70,6 +92,49 @@ rule StartGame {
     ensures: game.status = started
     -- game_state is initialised with a full ingredient bag, open display,
     -- and player states for all joined players. See: game.allium.
+}
+
+rule SetSeats {
+    -- Host-only. Never starts the game, even if everyone is now seated.
+    when: SetSeats(requester: auth/TokenUser, game_id: UUID, seats: 2 | 3 | 4)
+    requires: game: Game where id = game_id
+    requires: requester.id = game.host
+    requires: game.status = new
+    requires: seats >= game.players.count + game.pending_invites.count
+    ensures: game.seats = seats
+}
+
+rule InviteFriend {
+    -- Host-only. Keeps a seat for the friend until they answer.
+    when: InviteFriend(requester: auth/TokenUser, game_id: UUID, friend: auth/User)
+    requires: game: Game where id = game_id
+    requires: requester.id = game.host
+    requires: game.status = new
+    requires: friend.status = active and not friend.is_bot
+    requires: friend.id not in game.players
+    requires: no Invite to game for friend with status in { pending, declined }
+    requires: game.players.count + game.pending_invites.count < game.capacity
+    ensures: Invite(game, friend).status = pending
+    ensures: friend is notified, once per game: on their devices or, with none,
+        by email (at most one every invite_email_every)
+}
+
+rule CloseInvite {
+    -- The friend says no, or the host takes it back. Frees the seat.
+    when: CloseInvite(requester: auth/TokenUser, invite: Invite)
+    requires: invite.status = pending and invite.game.status = new
+    requires: requester.id in { invite.player.id, invite.game.host }
+    ensures: if requester.id = invite.player.id:
+        invite.status = declined and the host is notified
+    ensures: otherwise: invite.status = withdrawn
+}
+
+rule NotifyLobby {
+    -- Players looking at the game see it there instead.
+    when: a player joins and the game hasn't started
+    ensures: the host is notified
+    when: GameStarts(game, by)
+    ensures: every human player but `by` is notified, and told if it's their turn
 }
 
 rule RemovePlayer {
@@ -133,7 +198,8 @@ surface GameList {
     guarantee: an invalid status value returns a 400 error
     guarantee: an invalid player_id value returns a 400 error
     guarantee: a player who is already a member of a game cannot join it again
-    guarantee: a full game (players.count = config.max_players) cannot be joined
+    guarantee: a full game (players.count = capacity) cannot be joined
+    guarantee: the list says how many are invited to a game, never who
     guarantee: a game that is not in status new cannot be joined
 }
 

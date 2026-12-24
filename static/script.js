@@ -3,6 +3,8 @@ let listGamesInProgress = false;
 
 let initialLoadDone = false;
 let myTurnCount = 0;
+let inviteCount = 0;
+let invitedGames = new Set(); // the ids of games you're invited to
 let myGamesStatusFilter = 'NEW,STARTED';
 
 const PAGE_SIZE = 20;
@@ -65,6 +67,9 @@ function clearGameListError() {
     el.classList.add('hidden');
 }
 
+// How many the game is for: the host's choice, or up to four.
+const seatsOf = (game) => game.seats || 4;
+
 const STATUS_LABEL = { NEW: 'Not Started', STARTED: 'In Progress', ENDED: 'Ended' };
 
 function getTurnUsername(game) {
@@ -98,14 +103,15 @@ function buildGameItem(game) {
     if (game.player_usernames && game.player_usernames.length) {
         playersEl.textContent = `Players: ${game.player_usernames.join(', ')}`;
     } else {
-        playersEl.textContent = `${game.players ? game.players.length : 1} / 4 players`;
+        playersEl.textContent = `${game.players ? game.players.length : 1} / ${seatsOf(game)} players`;
     }
     info.appendChild(playersEl);
 
     const statusEl = document.createElement('div');
     statusEl.className = 'game-status';
     const playerCount = game.players ? game.players.length : 1;
-    statusEl.textContent = `${STATUS_LABEL[game.status] ?? game.status} \u00b7 ${playerCount}/4 players`;
+    statusEl.textContent = `${STATUS_LABEL[game.status] ?? game.status} \u00b7 ${playerCount}/${seatsOf(game)} players`;
+    if (game.status === 'NEW' && game.invited_count) statusEl.textContent += ` \u00b7 ${game.invited_count} invited`;
     info.appendChild(statusEl);
 
     if (game.status === 'STARTED') {
@@ -132,7 +138,9 @@ function buildGameItem(game) {
         spinner.setAttribute('aria-hidden', 'true');
         action.appendChild(spinner);
     } else {
-        const isFull = (game.players ? game.players.length : 0) >= 4;
+        const seated = game.players ? game.players.length : 0;
+        const isFull = seated >= seatsOf(game);
+        const isKept = seated + (game.invited_count || 0) >= seatsOf(game);
         if (user && game.players && game.players.some(p => p === user.id)) {
             const btn = document.createElement('button');
             btn.className = 'go';
@@ -151,6 +159,11 @@ function buildGameItem(game) {
             const label = document.createElement('span');
             label.className = 'game-full-label';
             label.textContent = 'Game Full';
+            action.appendChild(label);
+        } else if (isKept) {
+            const label = document.createElement('span');
+            label.className = 'game-full-label';
+            label.textContent = 'Kept for friends';
             action.appendChild(label);
         } else if (!user) {
             const btn = document.createElement('button');
@@ -241,6 +254,66 @@ async function loadMyGames(page, append = false) {
     updateNotificationBell();
 }
 
+// Games friends have invited you to, with a seat kept for you.
+async function loadInvites() {
+    const section = document.getElementById('invitesSection');
+    const list = document.getElementById('inviteList');
+    let invites = [];
+    if (user) {
+        const resp = await fetch('/v1/invites').catch(() => null);
+        if (!resp || !resp.ok) return; // keep what's shown; asked again soon
+        invites = (await resp.json()).invites;
+    }
+    invitedGames = new Set(invites.map(i => i.game_id));
+    inviteCount = invites.length;
+    section.classList.toggle('hidden', !invites.length);
+    list.replaceChildren(...invites.map(buildInviteItem));
+    updateNotificationBell();
+}
+
+function buildInviteItem(invite) {
+    const li = document.createElement('li');
+    li.dataset.inviteId = invite.game_id;
+    const info = document.createElement('div');
+    info.className = 'game-info';
+    const title = document.createElement('div');
+    title.className = 'game-title';
+    title.textContent = `${invite.host_username} has kept you a seat`;
+    const players = document.createElement('div');
+    players.className = 'game-players';
+    players.textContent = `${invite.player_usernames.length} of ${seatsOf(invite)} seated: ${invite.player_usernames.join(', ')}`;
+    info.append(title, players);
+    const action = document.createElement('div');
+    action.className = 'game-action';
+    const yes = document.createElement('button');
+    yes.className = 'go';
+    yes.textContent = 'Take your seat';
+    yes.setAttribute('aria-label', `Take your seat in ${invite.host_username}'s game`);
+    const no = document.createElement('button');
+    no.textContent = "Can't make it";
+    no.setAttribute('aria-label', `Say you can't make ${invite.host_username}'s game`);
+    const answer = async (url, method, onOk) => {
+        clearGameListError();
+        yes.disabled = no.disabled = true;
+        const response = await fetch(url, { method }).catch(() => null);
+        if (response && response.status === 401) {
+            window.location.href = '/login';
+        } else if (response && response.ok) {
+            onOk();
+        } else {
+            const data = response ? await response.json().catch(() => ({})) : {};
+            await listGames();
+            showGameListError(data.error || 'That didn\u2019t work. Please try again.');
+        }
+    };
+    yes.onclick = () => answer(`/v1/games/${invite.game_id}/join`, 'POST',
+        () => { window.location.href = `/bar?id=${invite.game_id}`; });
+    no.onclick = () => answer(`/v1/games/${invite.game_id}/invites/${user.id}`, 'DELETE', listGames);
+    action.append(yes, no);
+    li.append(info, action);
+    return li;
+}
+
 async function loadJoinableGames(page, append = false) {
     const list = document.getElementById('joinGameList');
     const resp = await fetch(
@@ -258,9 +331,9 @@ async function loadJoinableGames(page, append = false) {
     const existingMore = list.querySelector('.load-more-item');
     if (existingMore) existingMore.remove();
 
-    // Filter out games the user is already a member of
+    // Filter out games the user is already a member of, or invited to (listed above)
     const joinable = data.games.filter(
-        g => !user || !g.players || !g.players.some(p => p === user.id)
+        g => !invitedGames.has(g.id) && (!user || !g.players || !g.players.some(p => p === user.id))
     );
 
     if (joinable.length === 0 && !append) {
@@ -285,7 +358,9 @@ async function createNewGame() {
     const emptyEl = myList.querySelector('.game-section-empty');
     if (emptyEl) emptyEl.remove();
 
+    const seats = Number(document.querySelector('.seat-picker input:checked')?.value) || 4;
     const placeholder = buildGameItem({
+        seats,
         host_username: user ? user.username : 'You',
         player_usernames: user ? [user.username] : [],
         players: user ? [user.id] : [],
@@ -295,7 +370,11 @@ async function createNewGame() {
     myList.prepend(placeholder);
 
     try {
-        const response = await fetch('/v1/games', { method: 'POST' });
+        const response = await fetch('/v1/games', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ seats }),
+        });
         if (response.status == 401) {
             placeholder.remove();
             window.location.href = '/login';
@@ -357,6 +436,7 @@ async function listGames() {
             mySection.classList.remove('hidden');
             await loadMyGames(1, false);
         }
+        await loadInvites();
         await loadJoinableGames(1, false);
         initialLoadDone = true;
     } catch (e) {
@@ -448,7 +528,7 @@ async function setUpNotifications() {
         button.textContent = label;
         button.setAttribute('aria-label', push.on
             ? 'Turn off notifications on this device'
-            : "Turn on notifications on this device for your turns and finished games");
+            : "Turn on notifications on this device for invitations, your turns and finished games");
         button.classList.remove('hidden');
     };
     button.addEventListener('click', async () => {
@@ -458,7 +538,7 @@ async function setUpNotifications() {
             await push.turnOff();
             status.textContent = 'Notifications are off on this device.';
         } else if (await push.turnOn()) {
-            status.textContent = "Notifications are on. You'll hear when it's your turn.";
+            status.textContent = "Notifications are on. You'll hear when a friend invites you or it's your turn.";
         } else if (Notification.permission === 'denied') {
             status.textContent = 'Notifications are blocked. Allow them for this site in your browser settings.';
         } else {
@@ -476,11 +556,15 @@ function updateNotificationBell() {
     const bell = document.getElementById('notificationBell');
     if (!bell) return;
     const badge = bell.querySelector('.notif-badge');
-    if (window.bocPush) window.bocPush.setBadge(myTurnCount);
-    if (myTurnCount > 0) {
+    if (window.bocPush) window.bocPush.setBadge(myTurnCount + inviteCount);
+    if (myTurnCount + inviteCount > 0) {
         bell.classList.remove('hidden');
-        badge.textContent = myTurnCount;
-        bell.setAttribute('aria-label', `${myTurnCount} game${myTurnCount === 1 ? '' : 's'} waiting for your turn`);
+        badge.textContent = myTurnCount + inviteCount;
+        bell.href = inviteCount ? '#invitesSection' : '#myGamesSection';
+        const waiting = [];
+        if (inviteCount) waiting.push(`${inviteCount} invitation${inviteCount === 1 ? '' : 's'}`);
+        if (myTurnCount) waiting.push(`${myTurnCount} game${myTurnCount === 1 ? '' : 's'} waiting for your turn`);
+        bell.setAttribute('aria-label', waiting.join(' and '));
     } else {
         bell.classList.add('hidden');
     }

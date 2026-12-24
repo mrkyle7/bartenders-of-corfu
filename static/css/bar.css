@@ -1235,7 +1235,33 @@ button.mouth.is-target .lips { animation: lips-open 1.6s ease-in-out infinite; }
     text-overflow: ellipsis;
 }
 .invite-url:focus-visible { outline: 3px solid var(--kumquat); outline-offset: 1px; }
-.invite-copy { flex: none; }
+.invite-copy, .invite-send { flex: none; }
+
+/* Inviting friends, and how many play. */
+.friend-inviter { display: grid; gap: 10px; width: 100%; text-align: left; }
+.friend-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.friend-picks .btn { min-height: 44px; }
+.invite-url::placeholder { color: var(--whitewash-dim); }
+.seat.is-kept { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+.seat.is-kept .pawn { opacity: 0.5; }
+.lobby-invited { font: 700 18px/1.3 var(--display); }
+.seat-picker { display: flex; justify-content: center; gap: 8px; margin: 0; padding: 0; border: 0; }
+.seat-picker legend { margin: 0 auto 8px; padding: 0; font: 700 15px var(--display); }
+.seat-picker label { position: relative; cursor: pointer; }
+.seat-picker input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.seat-picker span {
+    display: grid;
+    place-items: center;
+    min-width: 56px;
+    min-height: 44px;
+    border: 2px solid var(--line);
+    border-radius: 6px;
+    font: 800 18px var(--display);
+}
+.seat-picker input:checked + span { background: var(--whitewash); color: var(--aegean-ink); border-color: var(--whitewash); }
+.seat-picker input:focus-visible + span { outline: 3px solid var(--kumquat); outline-offset: 2px; }
+.seat-picker label:has(input:disabled) { cursor: not-allowed; }
+.seat-picker input:disabled + span { opacity: 0.45; }
 
 .empty-table { text-align: center; font: 700 20px var(--display); margin: 40px 0 16px; }
 

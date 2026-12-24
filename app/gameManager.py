@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Callable
 from uuid import UUID
 
 from app import actions, undo
@@ -10,13 +11,27 @@ from app.GameState import GameState
 from app.Ingredient import Ingredient
 
 
+SEAT_CHOICES = (2, 3, 4)
+
+
 class GameManager:
     # Track games currently processing bot turns to prevent re-entrancy
     _bot_processing: set[UUID] = set()
 
-    def new_game(self, host_id: UUID) -> UUID:
-        """Create a new game for the host user and return the game ID."""
-        game = Game.new_game(host_id)
+    def __init__(self) -> None:
+        # Called with (game id, whoever's action started it) once a game has
+        # started, however that came about. app/api.py tells the players.
+        self.on_started: Callable[[UUID, UUID], None] | None = None
+
+    def new_game(self, host_id: UUID, seats: int | None = None) -> UUID:
+        """Create a new game for the host user and return the game ID.
+
+        ``seats`` is how many players the host wants: the game starts by
+        itself once they're all seated.
+        """
+        if seats is not None:
+            self._check_seats(seats)
+        game = Game.new_game(host_id, seats)
         try:
             db.create_game(game)
             return game.id
@@ -24,7 +39,39 @@ class GameManager:
             logging.exception("DB error when creating game")
             raise e
 
-    def add_player(self, player_id: UUID, game_id: UUID):
+    @staticmethod
+    def _check_seats(seats: int) -> None:
+        if seats not in SEAT_CHOICES:
+            raise GameException("A game is for 2, 3 or 4 players", status_code=400)
+
+    def set_seats(self, requester_id: UUID, game_id: UUID, seats: int) -> None:
+        """Choose how many players the game is for. Host only, before it starts.
+
+        Choosing the number already seated doesn't start the game: only
+        someone sitting down does, so a slip here can't."""
+        self._check_seats(seats)
+        match db.set_game_seats(game_id, requester_id, seats):
+            case "ok":
+                return
+            case "not_found":
+                raise GameException("Game not found", status_code=404)
+            case "not_host":
+                raise GameException(
+                    "Only the host can choose the number of players", status_code=403
+                )
+            case "not_new":
+                raise GameException("Game has already been started", status_code=409)
+            case "too_few":
+                raise GameException(
+                    "More players than that are already seated or invited",
+                    status_code=409,
+                )
+            case _:
+                raise GameException("Failed to set the players", status_code=500)
+
+    def add_player(self, player_id: UUID, game_id: UUID, by: UUID | None = None):
+        """Seat a player, and start the game if that's everyone the host
+        wanted. ``by`` is who seated them, if not themself (a bot)."""
         result = db.add_player_to_game(game_id, player_id)
         match result:
             case "not_found":
@@ -35,10 +82,33 @@ class GameManager:
                 raise GameException("Player is already in this game", status_code=409)
             case "full":
                 raise GameException("Game is full", status_code=409)
+            case "held":
+                raise GameException(
+                    "The free seats are being kept for invited friends",
+                    status_code=409,
+                )
             case "ok":
-                return
+                self._start_if_all_here(game_id, by or player_id)
             case _:
                 raise GameException("Failed to join game", status_code=500)
+
+    def _start_if_all_here(self, game_id: UUID, by: UUID) -> None:
+        """Never raises: the player has their seat whatever happens here, and
+        the host can still start the game."""
+        try:
+            game = db.get_game(game_id)
+            if (
+                game is not None
+                and game.status == Status.NEW
+                and game.seats is not None
+                and len(game.players) >= game.seats
+            ):
+                self._begin(game, by)
+        except GameException as e:
+            # Someone who sat down at the same moment started it
+            logging.info("Game %s didn't start by itself: %s", game_id, e)
+        except Exception:
+            logging.exception("Couldn't start game %s by itself", game_id)
 
     def add_bot(self, requester_id: UUID, game_id: UUID, strategy: str) -> UUID:
         """Add a bot player to a game. Only the host can add bots."""
@@ -56,7 +126,7 @@ class GameManager:
 
         user_manager = UserManager()
         bot_user = user_manager.get_or_create_bot(strategy)
-        self.add_player(bot_user.id, game_id)
+        self.add_player(bot_user.id, game_id, by=requester_id)
         return bot_user.id
 
     def add_ai_bot(self, requester_id: UUID, game_id: UUID, bot_id: UUID) -> UUID:
@@ -80,7 +150,7 @@ class GameManager:
         bot = db.get_user_by_id(bot_id)
         if not is_ai_bot(bot) or bot.owner_id != requester_id or bot.status != "active":
             raise GameException("AI bot not found", status_code=404)
-        self.add_player(bot.id, game_id)
+        self.add_player(bot.id, game_id, by=requester_id)
         return bot.id
 
     def remove_player(self, requester_id: UUID, game_id: UUID, target_id: UUID):
@@ -127,17 +197,23 @@ class GameManager:
             raise GameException(
                 "At least 2 players are required to start the game", status_code=409
             )
+        self._begin(game, requester_id)
+
+    def _begin(self, game: Game, by: UUID) -> None:
+        """Deal the game and start it, once: a second try is refused."""
         new_state = GameState.start_game(
             list(game.players), game_modes=list(game.game_state.game_modes)
         )
-        result = db.start_game(game_id, new_state)
+        result = db.start_game(game.id, new_state)
         match result:
             case "not_found":
                 raise GameException("Game not found", status_code=404)
             case "not_new":
                 raise GameException("Game has already been started", status_code=409)
             case "ok":
-                self._schedule_bot_turns(game_id)
+                self._schedule_bot_turns(game.id)
+                if self.on_started:
+                    self.on_started(game.id, by)
                 return
             case _:
                 raise GameException("Failed to start game", status_code=500)

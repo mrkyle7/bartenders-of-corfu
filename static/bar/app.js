@@ -234,7 +234,7 @@ async function boot() {
     setInterval(() => {
         if (!busy && document.visibilityState === 'visible') refresh().catch(() => {});
     }, POLL_MS);
-    window.bocPush?.sync();
+    window.bocPush?.sync().then(() => { if (game?.status === 'NEW') render({ force: true }); });
     window.bocPush?.watchGame(gameId);
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && ui.sheet) closeSheet();
@@ -2140,8 +2140,108 @@ function inviteLink() {
     return invite;
 }
 
+// How many the game is for. The host's choice starts it by itself once
+// they're all seated; games without one hold up to four.
+const seatCount = () => game.seats ?? 4;
+const freeSeats = () => Math.max(0, seatCount() - game.players.length - (game.invited_count ?? 0));
+
+let friends = null; // the people you've played with (loaded once, by the host)
+let friendBox = null; // built once so a redraw keeps what you've typed
+
+const TOLD = {
+    push: (who) => `${who} has been sent a notification.`,
+    email: (who) => `${who} has been sent an email.`,
+    already: (who) => `${who} is invited again.`,
+    none: (who) => `${who} is invited, but has no notifications on. Send them the link below too.`,
+};
+
+function inviteFriend(username) {
+    return act(async () => {
+        const { player, notified } = await api.invite(gameId, username);
+        names[player.id] = player.username;
+        await refresh();
+        toast((TOLD[notified] ?? TOLD.none)(player.username));
+        return { invited: true };
+    });
+}
+
+function friendInviter() {
+    if (!friendBox) {
+        const input = h('input.invite-url', {
+            id: 'friendName', type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false',
+            maxlength: '50', placeholder: 'Player name', 'data-k': 'friend-name',
+        });
+        const form = h('form.invite', {
+            onsubmit: async (e) => {
+                e.preventDefault();
+                const name = input.value.trim();
+                if (!name) return input.focus();
+                if (await inviteFriend(name)) input.value = '';
+            },
+        },
+        h('label.invite-label', { for: 'friendName', text: 'Invite a friend by name' }),
+        h('div.invite-row', {}, input, h('button.btn.invite-send', { type: 'submit', text: 'Invite', 'data-k': 'friend-invite' })));
+        friendBox = { form, picks: h('div.friend-picks', { role: 'group', 'aria-label': "People you've played with" }) };
+    }
+    const here = new Set([...game.players, ...(game.invites ?? []).map((i) => i.id)]);
+    const picks = (friends ?? []).filter((f) => !here.has(f.id)).slice(0, 6);
+    friendBox.picks.replaceChildren(...picks.map((f) => h('button.btn.tiny', {
+        type: 'button', text: f.username, 'aria-label': `Invite ${f.username}`, 'data-k': `friend-${f.id}`,
+        onclick: () => inviteFriend(f.username),
+    })));
+    return h('div.friend-inviter', {}, friendBox.form,
+        picks.length ? h('p.invite-label', { text: "Or someone you've played with" }) : null,
+        picks.length ? friendBox.picks : null);
+}
+
+function seatPicker() {
+    const taken = game.players.length + (game.invited_count ?? 0);
+    return h('fieldset.seat-picker', {},
+        h('legend', { text: 'How many players?' }),
+        [2, 3, 4].map((n) => {
+            const input = h('input', { type: 'radio', name: 'seats', value: String(n), id: `seats-${n}`, 'data-k': `seats-${n}` });
+            input.checked = game.seats === n;
+            input.disabled = n < taken;
+            input.addEventListener('change', () => act(async () => {
+                await api.setSeats(gameId, n);
+                await refresh();
+                return null;
+            }).then(() => render({ force: true })));
+            return h('label', { for: `seats-${n}` }, input, h('span', { text: String(n) }));
+        }));
+}
+
+// Offered while you wait: nobody hears the game start without it.
+function lobbyNotifications() {
+    const push = window.bocPush;
+    if (!push?.supported || push.on || Notification.permission === 'denied') return null;
+    return h('button.btn.tiny.quiet', {
+        type: 'button', text: 'Notify me when the game starts', 'data-k': 'lobby-notify',
+        onclick: async () => {
+            const on = await push.turnOn();
+            toast(on ? "Notifications are on. You can close this page: you'll hear when the game starts."
+                : "Couldn't turn on notifications. Check your browser's settings for this site.", on ? 'info' : 'error');
+            render({ force: true });
+        },
+    });
+}
+
+function lobbyStatus() {
+    const seated = game.players.length;
+    if (!game.seats) return `${plural(seated, 'bartender')} of 4 seated. Two or more can play.`;
+    if (seated >= game.seats) return "Everyone's here.";
+    return `${seated} of ${game.seats} seated. The game starts by itself when everyone's here.`;
+}
+
 async function renderLobby() {
     const host = game.host === me.id;
+    if (host && friends === null) {
+        try {
+            friends = (await api.friends()).friends ?? [];
+        } catch {
+            friends = [];
+        }
+    }
     if (host && !lobbyExtras) {
         try {
             const [s, m] = await Promise.all([api.botStrategies(), api.gameModes()]);
@@ -2163,8 +2263,22 @@ async function renderLobby() {
         if (owner === me.id) return ', your AI bot';
         return names[owner] ? `, ${names[owner]}'s AI bot` : ', AI bot';
     };
-    const seats = Array.from({ length: 4 }, (_, i) => {
-        const pid = game.players[i];
+    // The host first, then everyone else, then friends who haven't answered
+    const seated = [...game.players].sort((a, b) => (b === game.host) - (a === game.host));
+    const waiting = game.invites ?? Array.from({ length: game.invited_count ?? 0 }, () => null);
+    const seats = Array.from({ length: seatCount() }, (_, i) => {
+        const pid = seated[i];
+        const asked = i - seated.length;
+        if (!pid && asked < waiting.length) {
+            const friend = waiting[asked];
+            return h('li.seat.is-kept', { style: { '--seat': SEAT_COLOURS[i] } },
+                h('span.pawn', { 'aria-hidden': 'true' }),
+                h('span.seat-name', { text: friend ? `${friend.username}, invited` : 'Kept for an invited friend' }),
+                host && friend ? h('button.btn.tiny.quiet', {
+                    type: 'button', 'aria-label': `Take back ${friend.username}'s invitation`, text: 'Take back',
+                    onclick: () => act(async () => { await api.closeInvite(gameId, friend.id); await refresh(); return null; }),
+                }) : null);
+        }
         return h('li.seat', { cls: pid ? 'is-taken' : 'is-open', style: { '--seat': SEAT_COLOURS[i] } },
             h('span.pawn', { 'aria-hidden': 'true' }),
             h('span.seat-name', { text: pid ? `${seatName(pid)}${pid === me.id ? ' (you)' : ''}${pid === game.host ? ', host' : ''}${aiNote(pid)}` : 'Empty stool' }),
@@ -2177,18 +2291,34 @@ async function renderLobby() {
 
     const parts = [
         h('h2.lobby-title', { text: `${seatName(game.host)}'s table` }),
-        h('p.lobby-sub', { text: `${plural(game.players.length, 'bartender')} of 4 seated. Two or more can play.` }),
+        h('p.lobby-sub', { text: lobbyStatus() }),
+        host ? seatPicker() : null,
         h('ol.seats', {}, seats),
-        isMember() && game.players.length < 4 ? inviteLink() : null,
+        host && freeSeats() ? friendInviter() : null,
+        isMember() && game.players.length < seatCount() ? inviteLink() : null,
     ].filter(Boolean);
-    if (!isMember()) {
+    if (!isMember() && (game.invited || freeSeats())) {
+        if (game.invited) parts.push(h('p.lobby-invited', { text: `${seatName(game.host)} has kept you a seat.` }));
         parts.push(h('button.btn.go', {
             type: 'button', text: 'Take a seat',
             onclick: () => act(async () => { await api.join(gameId); await refresh(); return null; }),
         }));
+        if (game.invited) {
+            parts.push(h('button.btn.tiny.quiet', {
+                type: 'button', text: "I can't make it", 'data-k': 'decline',
+                onclick: () => act(async () => {
+                    await api.closeInvite(gameId, me.id);
+                    await refresh();
+                    toast(`We've told ${seatName(game.host)}.`);
+                    return null;
+                }),
+            }));
+        }
+    } else if (!isMember()) {
+        parts.push(h('p.lobby-sub', { text: game.invited_count ? 'The free seats are kept for invited friends.' : 'This table is full.' }));
     }
     const unseated = (myAiBots ?? []).filter((b) => !game.players.includes(b.id));
-    if (isMember() && game.players.length < 4 && unseated.length) {
+    if (isMember() && freeSeats() && unseated.length) {
         const pick = h('select', { 'aria-label': 'Which of your AI bots', id: 'aiBotPick' },
             unseated.map((b) => h('option', { value: b.id, text: b.name })));
         parts.push(h('div.lobby-bot', {},
@@ -2199,7 +2329,7 @@ async function renderLobby() {
                 onclick: () => act(async () => { await api.addAiBot(gameId, pick.value); await refresh(); return null; }),
             })));
     }
-    else if (isMember() && game.players.length < 4) {
+    else if (isMember() && freeSeats()) {
         // No AI bot of yours to seat: say where to make one.
         parts.push(h('p.lobby-sub', {},
             (myAiBots ?? []).length ? 'Your AI bots are all seated. ' : 'Want an AI to play alongside you? ',
@@ -2209,7 +2339,7 @@ async function renderLobby() {
     if (host) {
         const select = h('select', { 'aria-label': 'Bot style', id: 'botStyle' },
             lobbyExtras.strategies.map((s) => h('option', { value: s, text: s })));
-        if (game.players.length < 4 && lobbyExtras.strategies.length) {
+        if (freeSeats() && lobbyExtras.strategies.length) {
             parts.push(h('div.lobby-bot', {},
                 h('label', { for: 'botStyle', text: 'Seat a bot' }),
                 select,
@@ -2242,16 +2372,18 @@ async function renderLobby() {
             type: 'button', text: 'Call off this game', 'data-k': 'call-off', onclick: () => askLeave('cancel'),
         }));
     } else if (isMember()) {
-        parts.push(h('p.lobby-sub', { text: `Waiting for ${seatName(game.host)} to open the bar.` }));
+        parts.push(h('p.lobby-sub', { text: game.seats && game.players.length < game.seats
+            ? 'Waiting for the others to sit down.' : `Waiting for ${seatName(game.host)} to open the bar.` }));
     }
-    $('table').replaceChildren(h('section.lobby', { id: 'lobby', 'aria-label': 'Waiting to start' }, parts));
+    if (isMember()) parts.push(lobbyNotifications());
+    $('table').replaceChildren(h('section.lobby', { id: 'lobby', 'aria-label': 'Waiting to start' }, parts.filter(Boolean)));
 }
 
 // ─── Putting it all on the table ────────────────────────────────────────────
 
 function render({ force = false } = {}) {
     if (!game) return;
-    const signature = JSON.stringify([game.status, game.game_state, game.pending_undo, valid, moves.length,
+    const signature = JSON.stringify([game.status, game.players, game.seats, game.invited, game.invited_count, game.invites, game.game_state, game.pending_undo, valid, moves.length,
         ui.picks, ui.specialPicks, ui.staged, ui.specialDraft, ui.selected, ui.historyOpen, !!ui.prompt, ui.sheet, ui.leaving, recap?.turn, recapMarks()]);
     if (!force && signature === lastSignature) return;
     lastSignature = signature;

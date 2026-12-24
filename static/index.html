@@ -39,11 +39,22 @@
             <p class="sign-over">Taverna Corfu</p>
             <h1 id="pageTitle">Bartenders of Corfu</h1>
             <p class="sign-lead">Mix, shake and serve! Sell drinks and cocktails to the thirsty punters faster than your rivals, and sample a few along the way. Just don&rsquo;t get too drunk.</p>
+            <fieldset class="seat-picker">
+                <legend>How many players?</legend>
+                <label><input type="radio" name="seats" value="2"><span>2</span></label>
+                <label><input type="radio" name="seats" value="3"><span>3</span></label>
+                <label><input type="radio" name="seats" value="4" checked><span>4</span></label>
+            </fieldset>
+            <p class="seat-note">Invite friends or add bots next. The game starts when everyone&rsquo;s seated.</p>
             <button class="start-btn" aria-label="Start new game" onclick="createNewGame()">Start Mixing Cocktails</button>
             <p class="notify-row"><button type="button" id="notifyToggle" class="hidden">Turn on notifications</button>
                 <small id="notifyStatus" role="status" aria-live="polite"></small></p>
         </section>
         <p id="gameListError" role="alert" aria-live="polite" class="hidden error-msg"></p>
+        <section class="game-section hidden" id="invitesSection" aria-labelledby="invitesTitle">
+            <h2 id="invitesTitle">You&rsquo;re invited</h2>
+            <ul id="inviteList" aria-live="polite"></ul>
+        </section>
         <section class="game-section hidden" id="myGamesSection">
             <h2>Your Games</h2>
             <div class="status-filter" role="tablist" aria-label="Filter games by status">
