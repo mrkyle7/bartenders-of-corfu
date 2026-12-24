@@ -143,7 +143,7 @@ TOOLS: list[dict] = [
         "title": "Look at the table",
         "description": (
             "The whole table of one game as a player sees it: every player's "
-            "mat (cups, bladder, drunk level, points, cards), the open "
+            "mat (cups, bladder, Drunk Level, points, cards), the open "
             "display, the specials, the card rows, what's left in the bag, "
             "and whose turn it is. Player ids are mapped to names in "
             "`players`; `you` is your bot's id."

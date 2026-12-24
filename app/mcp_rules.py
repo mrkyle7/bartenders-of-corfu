@@ -22,7 +22,7 @@ card in `get_game` carries `cost_text` (what your bladder must hold) and
 - **Only a Store card moves ingredients:** claiming it moves ALL of that
   spirit in your bladder (not only the 1 that paid) onto the card, so your
   bladder frees up. Stored spirits don't count towards later costs.
-- Costs: karaoke = 2 of its spirit AND drunk level 3+; store = 1 of its
+- Costs: karaoke = 2 of its spirit AND Drunk Level 3+; store = 1 of its
   spirit; refresher = 2 of the SAME mixer it is named for (e.g. Soda Refresher
   needs 2 SODA; CRANBERRY + COLA does not work); cup doubler = 3 of any one
   spirit (pass `spirit_type` and `cup_index`); specialist = 2 of its spirit;
@@ -55,23 +55,23 @@ card in `get_game` carries `cost_text` (what your bladder must hold) and
   `points_earned` is their sum. When both cups are sold, the top level holds
   the totals and `sold_cups` the same fields per cup.
 
-## Drunk level, taking and sobering
+## Drunk Level, taking and sobering
 
-- Take count each turn = **3 + your drunk level**, read when you start the take
-  and fixed for it (you can't change your drunk level during a take, see
+- Take count each turn = **3 + your Drunk Level**, read when you start the take
+  and fixed for it (you can't change your Drunk Level during a take, see
   timing). Drinking a stored spirit (a free action) before you take raises the
   count at once.
-- Drinks from a take (any batch) change your drunk level **once, when the
+- Drinks from a take (any batch) change your Drunk Level **once, when the
   whole take is complete**. Drinking a glass, or stored spirits, changes it
   the moment you do it.
 - Sobering: in one action (a take, or one glass), if you drink **any spirit,
-  bitters, cointreau or vermouth**, drunk level rises by 1 for each of those
+  bitters, cointreau or vermouth**, Drunk Level rises by 1 for each of those
   and mixers/lemon/sugar do **not** sober you. Only when you drank none of
   those does each mixer, lemon or sugar lower it by 1 (not below 0).
-  Example: 4 mixers and 1 rum in one take = +1 drunk, no sobering.
-- Exception: a mixer you hold a Refresher for always lowers drunk by 1, even
-  alongside spirits.
-- Above drunk 5 you're out (hospital), so check the total before drinking.
+  Example: 4 mixers and 1 rum in one take = +1 Drunk Level, no sobering.
+- Exception: a mixer you hold a Refresher for always lowers your Drunk Level by 1,
+  even alongside spirits.
+- Above Drunk Level 5 you're out (hospital), so check the total before drinking.
 
 ## Bladder and wee
 

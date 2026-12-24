@@ -579,7 +579,7 @@ endstream
 endobj
 32 0 obj
 <<
-/Length 36003
+/Length 36033
 >>
 stream
 1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
@@ -673,7 +673,7 @@ BT /F2 8.41 Tf 10.092 TL ET
 BT 1 0 0 1 68.94592 643.0195 Tm (Ru) Tj T* ET
 0 0 0 rg
 BT /F1 6.3 Tf 7.56 TL ET
-BT 1 0 0 1 86.74016 642.6142 Tm (+ drunk 3 or more) Tj T* ET
+BT 1 0 0 1 86.74016 642.6142 Tm (+ Drunk Level 3 or more) Tj T* ET
 .603922 .603922 .603922 RG
 .5 w
 1 J
@@ -812,7 +812,7 @@ BT /F2 8.41 Tf 10.092 TL ET
 BT 1 0 0 1 245.8587 643.0195 Tm (Gi) Tj T* ET
 0 0 0 rg
 BT /F1 6.3 Tf 7.56 TL ET
-BT 1 0 0 1 262.4882 642.6142 Tm (+ drunk 3 or more) Tj T* ET
+BT 1 0 0 1 262.4882 642.6142 Tm (+ Drunk Level 3 or more) Tj T* ET
 .603922 .603922 .603922 RG
 .5 w
 1 J
@@ -951,7 +951,7 @@ BT /F2 8.41 Tf 10.092 TL ET
 BT 1 0 0 1 421.14 643.0195 Tm (Te) Tj T* ET
 0 0 0 rg
 BT /F1 6.3 Tf 7.56 TL ET
-BT 1 0 0 1 438.2362 642.6142 Tm (+ drunk 3 or more) Tj T* ET
+BT 1 0 0 1 438.2362 642.6142 Tm (+ Drunk Level 3 or more) Tj T* ET
 .603922 .603922 .603922 RG
 .5 w
 1 J
@@ -1090,7 +1090,7 @@ BT /F2 8.41 Tf 10.092 TL ET
 BT 1 0 0 1 69.17719 396.4054 Tm (Vo) Tj T* ET
 0 0 0 rg
 BT /F1 6.3 Tf 7.56 TL ET
-BT 1 0 0 1 86.74016 396 Tm (+ drunk 3 or more) Tj T* ET
+BT 1 0 0 1 86.74016 396 Tm (+ Drunk Level 3 or more) Tj T* ET
 .603922 .603922 .603922 RG
 .5 w
 1 J
@@ -1229,7 +1229,7 @@ BT /F2 8.41 Tf 10.092 TL ET
 BT 1 0 0 1 243.7604 396.4054 Tm (Wh) Tj T* ET
 0 0 0 rg
 BT /F1 6.3 Tf 7.56 TL ET
-BT 1 0 0 1 262.4882 396 Tm (+ drunk 3 or more) Tj T* ET
+BT 1 0 0 1 262.4882 396 Tm (+ Drunk Level 3 or more) Tj T* ET
 .603922 .603922 .603922 RG
 .5 w
 1 J
@@ -1800,7 +1800,7 @@ endstream
 endobj
 33 0 obj
 <<
-/Length 44292
+/Length 44317
 >>
 stream
 1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
@@ -1994,7 +1994,7 @@ n 313.2283 693.0709 m 320.315 684.5669 l 327.4016 693.0709 l
 S
 0 0 0 rg
 BT /F2 6 Tf 7.2 TL ET
-BT 1 0 0 1 308.48 671.811 Tm (-1 drunk) Tj T* ET
+BT 1 0 0 1 299.642 671.811 Tm (-1 Drunk Level) Tj T* ET
 .603922 .603922 .603922 RG
 .5 w
 1 J
@@ -2146,7 +2146,7 @@ n 488.9764 693.0709 m 496.063 684.5669 l 503.1496 693.0709 l
 S
 0 0 0 rg
 BT /F2 6 Tf 7.2 TL ET
-BT 1 0 0 1 484.228 671.811 Tm (-1 drunk) Tj T* ET
+BT 1 0 0 1 475.39 671.811 Tm (-1 Drunk Level) Tj T* ET
 .603922 .603922 .603922 RG
 .5 w
 1 J
@@ -2298,7 +2298,7 @@ n 137.4803 446.4567 m 144.5669 437.9528 l 151.6535 446.4567 l
 S
 0 0 0 rg
 BT /F2 6 Tf 7.2 TL ET
-BT 1 0 0 1 132.7319 425.1969 Tm (-1 drunk) Tj T* ET
+BT 1 0 0 1 123.8939 425.1969 Tm (-1 Drunk Level) Tj T* ET
 .603922 .603922 .603922 RG
 .5 w
 1 J
@@ -2450,7 +2450,7 @@ n 313.2283 446.4567 m 320.315 437.9528 l 327.4016 446.4567 l
 S
 0 0 0 rg
 BT /F2 6 Tf 7.2 TL ET
-BT 1 0 0 1 308.48 425.1969 Tm (-1 drunk) Tj T* ET
+BT 1 0 0 1 299.642 425.1969 Tm (-1 Drunk Level) Tj T* ET
 .603922 .603922 .603922 RG
 .5 w
 1 J
@@ -8397,7 +8397,7 @@ endstream
 endobj
 38 0 obj
 <<
-/Length 13882
+/Length 13888
 >>
 stream
 1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
@@ -8763,10 +8763,10 @@ BT /F1 6 Tf 7.2 TL ET
 BT 1 0 0 1 644.4685 385.5118 Tm (WC 1) Tj T* ET
 0 0 0 rg
 BT /F2 11 Tf 13.2 TL ET
-BT 1 0 0 1 371.3386 339.5906 Tm (DRUNK TRACK) Tj T* ET
+BT 1 0 0 1 371.3386 339.5906 Tm (DRUNK LEVEL) Tj T* ET
 0 0 0 rg
 BT /F1 6.3 Tf 7.56 TL ET
-BT 1 0 0 1 456.378 339.5906 Tm (Drunk 2+: clear orders. 3+: swipe abilities, sing karaoke. Above 5: you're out.) Tj T* ET
+BT 1 0 0 1 456.378 339.5906 Tm (Drunk Level 2+: clear orders. 3+: swipe abilities, sing karaoke. Above 5: you're out.) Tj T* ET
 0 0 0 RG
 .9 w
 1 J
@@ -8958,7 +8958,7 @@ endstream
 endobj
 39 0 obj
 <<
-/Length 13882
+/Length 13888
 >>
 stream
 1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
@@ -9324,10 +9324,10 @@ BT /F1 6 Tf 7.2 TL ET
 BT 1 0 0 1 644.4685 385.5118 Tm (WC 1) Tj T* ET
 0 0 0 rg
 BT /F2 11 Tf 13.2 TL ET
-BT 1 0 0 1 371.3386 339.5906 Tm (DRUNK TRACK) Tj T* ET
+BT 1 0 0 1 371.3386 339.5906 Tm (DRUNK LEVEL) Tj T* ET
 0 0 0 rg
 BT /F1 6.3 Tf 7.56 TL ET
-BT 1 0 0 1 456.378 339.5906 Tm (Drunk 2+: clear orders. 3+: swipe abilities, sing karaoke. Above 5: you're out.) Tj T* ET
+BT 1 0 0 1 456.378 339.5906 Tm (Drunk Level 2+: clear orders. 3+: swipe abilities, sing karaoke. Above 5: you're out.) Tj T* ET
 0 0 0 RG
 .9 w
 1 J
@@ -9519,7 +9519,7 @@ endstream
 endobj
 40 0 obj
 <<
-/Length 13882
+/Length 13888
 >>
 stream
 1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
@@ -9885,10 +9885,10 @@ BT /F1 6 Tf 7.2 TL ET
 BT 1 0 0 1 644.4685 385.5118 Tm (WC 1) Tj T* ET
 0 0 0 rg
 BT /F2 11 Tf 13.2 TL ET
-BT 1 0 0 1 371.3386 339.5906 Tm (DRUNK TRACK) Tj T* ET
+BT 1 0 0 1 371.3386 339.5906 Tm (DRUNK LEVEL) Tj T* ET
 0 0 0 rg
 BT /F1 6.3 Tf 7.56 TL ET
-BT 1 0 0 1 456.378 339.5906 Tm (Drunk 2+: clear orders. 3+: swipe abilities, sing karaoke. Above 5: you're out.) Tj T* ET
+BT 1 0 0 1 456.378 339.5906 Tm (Drunk Level 2+: clear orders. 3+: swipe abilities, sing karaoke. Above 5: you're out.) Tj T* ET
 0 0 0 RG
 .9 w
 1 J
@@ -10080,7 +10080,7 @@ endstream
 endobj
 41 0 obj
 <<
-/Length 13882
+/Length 13888
 >>
 stream
 1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
@@ -10446,10 +10446,10 @@ BT /F1 6 Tf 7.2 TL ET
 BT 1 0 0 1 644.4685 385.5118 Tm (WC 1) Tj T* ET
 0 0 0 rg
 BT /F2 11 Tf 13.2 TL ET
-BT 1 0 0 1 371.3386 339.5906 Tm (DRUNK TRACK) Tj T* ET
+BT 1 0 0 1 371.3386 339.5906 Tm (DRUNK LEVEL) Tj T* ET
 0 0 0 rg
 BT /F1 6.3 Tf 7.56 TL ET
-BT 1 0 0 1 456.378 339.5906 Tm (Drunk 2+: clear orders. 3+: swipe abilities, sing karaoke. Above 5: you're out.) Tj T* ET
+BT 1 0 0 1 456.378 339.5906 Tm (Drunk Level 2+: clear orders. 3+: swipe abilities, sing karaoke. Above 5: you're out.) Tj T* ET
 0 0 0 RG
 .9 w
 1 J
@@ -10669,7 +10669,7 @@ BT /F1 7 Tf 8.4 TL ET
 BT 1 0 0 1 127.5591 796.5354 Tm (Put each chip you take in a cup or the mouth. When you've taken them all, move the cups' chips to) Tj T* ET
 0 0 0 rg
 BT /F1 7 Tf 8.4 TL ET
-BT 1 0 0 1 127.5591 786.6142 Tm (your glasses and the mouth's to your bladder, then change your drunk level once.) Tj T* ET
+BT 1 0 0 1 127.5591 786.6142 Tm (your glasses and the mouth's to your bladder, then change your Drunk Level once.) Tj T* ET
 0 0 0 RG
 1.4 w
 1 J
@@ -10843,7 +10843,7 @@ BT /F1 7 Tf 8.4 TL ET
 BT 1 0 0 1 127.5591 375.5906 Tm (Put each chip you take in a cup or the mouth. When you've taken them all, move the cups' chips to) Tj T* ET
 0 0 0 rg
 BT /F1 7 Tf 8.4 TL ET
-BT 1 0 0 1 127.5591 365.6693 Tm (your glasses and the mouth's to your bladder, then change your drunk level once.) Tj T* ET
+BT 1 0 0 1 127.5591 365.6693 Tm (your glasses and the mouth's to your bladder, then change your Drunk Level once.) Tj T* ET
 0 0 0 RG
 1.4 w
 1 J
@@ -11116,7 +11116,7 @@ BT /F1 7 Tf 8.4 TL ET
 BT 1 0 0 1 127.5591 796.5354 Tm (Put each chip you take in a cup or the mouth. When you've taken them all, move the cups' chips to) Tj T* ET
 0 0 0 rg
 BT /F1 7 Tf 8.4 TL ET
-BT 1 0 0 1 127.5591 786.6142 Tm (your glasses and the mouth's to your bladder, then change your drunk level once.) Tj T* ET
+BT 1 0 0 1 127.5591 786.6142 Tm (your glasses and the mouth's to your bladder, then change your Drunk Level once.) Tj T* ET
 0 0 0 RG
 1.4 w
 1 J
@@ -11287,7 +11287,7 @@ BT /F1 7 Tf 8.4 TL ET
 BT 1 0 0 1 127.5591 375.5906 Tm (Put each chip you take in a cup or the mouth. When you've taken them all, move the cups' chips to) Tj T* ET
 0 0 0 rg
 BT /F1 7 Tf 8.4 TL ET
-BT 1 0 0 1 127.5591 365.6693 Tm (your glasses and the mouth's to your bladder, then change your drunk level once.) Tj T* ET
+BT 1 0 0 1 127.5591 365.6693 Tm (your glasses and the mouth's to your bladder, then change your Drunk Level once.) Tj T* ET
 0 0 0 RG
 1.4 w
 1 J
@@ -11432,7 +11432,7 @@ endstream
 endobj
 44 0 obj
 <<
-/Length 16345
+/Length 16779
 >>
 stream
 1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
@@ -11472,7 +11472,7 @@ BT 1 0 0 1 31.1811 335.9055 Tm (Pour) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 31.1811 325.9843 Tm (Take 3 chips + your drunk level, from the display, the specials tray or) Tj T* ET
+BT 1 0 0 1 31.1811 325.9843 Tm (Take 3 chips + your Drunk Level, from the display, the specials tray or) Tj T* ET
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
 BT 1 0 0 1 31.1811 317.3593 Tm (the bag. Each goes in a glass or down the hatch.) Tj T* ET
@@ -11517,39 +11517,42 @@ BT 1 0 0 1 31.1811 207.0531 Tm (Claim a card) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 31.1811 197.1319 Tm (Your bladder must hold its cost; the chips stay put. Karaoke: drunk 3+.) Tj T* ET
+BT 1 0 0 1 31.1811 197.1319 Tm (Your bladder must hold its cost; the chips stay put. Karaoke: Drunk) Tj T* ET
+0 0 0 rg
+BT /F1 7.5 Tf 9 TL ET
+BT 1 0 0 1 31.1811 188.5069 Tm (Level 3+.) Tj T* ET
 0 0 0 rg
 BT /F2 8.5 Tf 10.2 TL ET
-BT 1 0 0 1 31.1811 184.5384 Tm (Reserve an order) Tj T* ET
+BT 1 0 0 1 31.1811 175.9134 Tm (Reserve an order) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 31.1811 174.6171 Tm (Only you can serve it. One at a time.) Tj T* ET
+BT 1 0 0 1 31.1811 165.9921 Tm (Only you can serve it. One at a time.) Tj T* ET
 0 0 0 rg
 BT /F2 8.5 Tf 10.2 TL ET
-BT 1 0 0 1 31.1811 162.0236 Tm (Clear the orders) Tj T* ET
+BT 1 0 0 1 31.1811 153.3986 Tm (Clear the orders) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 31.1811 152.1024 Tm (Drunk 2+. Deal three new ones.) Tj T* ET
+BT 1 0 0 1 31.1811 143.4774 Tm (Drunk Level 2+. Deal three new ones.) Tj T* ET
 0 0 0 rg
 BT /F2 8.5 Tf 10.2 TL ET
-BT 1 0 0 1 31.1811 139.5089 Tm (Swipe the ability cards) Tj T* ET
+BT 1 0 0 1 31.1811 130.8839 Tm (Swipe the ability cards) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 31.1811 129.5876 Tm (Drunk 3+. Deal five new ones.) Tj T* ET
+BT 1 0 0 1 31.1811 120.9626 Tm (Drunk Level 3+. Deal five new ones.) Tj T* ET
 0 0 0 rg
 BT /F2 8.5 Tf 10.2 TL ET
-BT 1 0 0 1 31.1811 116.9941 Tm (Free-action card) Tj T* ET
+BT 1 0 0 1 31.1811 108.3691 Tm (Free-action card) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 31.1811 107.0728 Tm (Do the action it makes free.) Tj T* ET
+BT 1 0 0 1 31.1811 98.44783 Tm (Do the action it makes free.) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 31.1811 91.07776 Tm (Also free, any number of times: pour or drink from a Store card.) Tj T* ET
+BT 1 0 0 1 31.1811 82.45276 Tm (Also free, any number of times: pour or drink from a Store card.) Tj T* ET
 0 0 0 RG
 .6 w
 1 J
@@ -11569,13 +11572,13 @@ S
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 32.59843 56.69291 Tm (Drunk +1 for each spirit, bitters, cointreau or vermouth you drink.) Tj T* ET
+BT 1 0 0 1 32.59843 56.69291 Tm (Drunk Level +1 for each spirit, bitters, cointreau or vermouth you) Tj T* ET
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 32.59843 47.69291 Tm (None of those? Sober up 1 for each mixer, lemon or sugar.) Tj T* ET
+BT 1 0 0 1 32.59843 47.69291 Tm (drink. None of those? Sober up 1 for each mixer, lemon or sugar.) Tj T* ET
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 32.59843 38.69291 Tm (Out if drunk goes above 5 or your bladder overflows.) Tj T* ET
+BT 1 0 0 1 32.59843 38.69291 Tm (Out if your Drunk Level goes above 5 or your bladder overflows.) Tj T* ET
 0 0 0 RG
 1.2 w
 1 J
@@ -11612,7 +11615,7 @@ BT 1 0 0 1 31.1811 756.8504 Tm (Pour) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 31.1811 746.9291 Tm (Take 3 chips + your drunk level, from the display, the specials tray or) Tj T* ET
+BT 1 0 0 1 31.1811 746.9291 Tm (Take 3 chips + your Drunk Level, from the display, the specials tray or) Tj T* ET
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
 BT 1 0 0 1 31.1811 738.3041 Tm (the bag. Each goes in a glass or down the hatch.) Tj T* ET
@@ -11657,39 +11660,42 @@ BT 1 0 0 1 31.1811 627.998 Tm (Claim a card) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 31.1811 618.0768 Tm (Your bladder must hold its cost; the chips stay put. Karaoke: drunk 3+.) Tj T* ET
+BT 1 0 0 1 31.1811 618.0768 Tm (Your bladder must hold its cost; the chips stay put. Karaoke: Drunk) Tj T* ET
+0 0 0 rg
+BT /F1 7.5 Tf 9 TL ET
+BT 1 0 0 1 31.1811 609.4518 Tm (Level 3+.) Tj T* ET
 0 0 0 rg
 BT /F2 8.5 Tf 10.2 TL ET
-BT 1 0 0 1 31.1811 605.4833 Tm (Reserve an order) Tj T* ET
+BT 1 0 0 1 31.1811 596.8583 Tm (Reserve an order) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 31.1811 595.562 Tm (Only you can serve it. One at a time.) Tj T* ET
+BT 1 0 0 1 31.1811 586.937 Tm (Only you can serve it. One at a time.) Tj T* ET
 0 0 0 rg
 BT /F2 8.5 Tf 10.2 TL ET
-BT 1 0 0 1 31.1811 582.9685 Tm (Clear the orders) Tj T* ET
+BT 1 0 0 1 31.1811 574.3435 Tm (Clear the orders) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 31.1811 573.0472 Tm (Drunk 2+. Deal three new ones.) Tj T* ET
+BT 1 0 0 1 31.1811 564.4222 Tm (Drunk Level 2+. Deal three new ones.) Tj T* ET
 0 0 0 rg
 BT /F2 8.5 Tf 10.2 TL ET
-BT 1 0 0 1 31.1811 560.4537 Tm (Swipe the ability cards) Tj T* ET
+BT 1 0 0 1 31.1811 551.8287 Tm (Swipe the ability cards) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 31.1811 550.5325 Tm (Drunk 3+. Deal five new ones.) Tj T* ET
+BT 1 0 0 1 31.1811 541.9075 Tm (Drunk Level 3+. Deal five new ones.) Tj T* ET
 0 0 0 rg
 BT /F2 8.5 Tf 10.2 TL ET
-BT 1 0 0 1 31.1811 537.939 Tm (Free-action card) Tj T* ET
+BT 1 0 0 1 31.1811 529.314 Tm (Free-action card) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 31.1811 528.0177 Tm (Do the action it makes free.) Tj T* ET
+BT 1 0 0 1 31.1811 519.3927 Tm (Do the action it makes free.) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 31.1811 512.0226 Tm (Also free, any number of times: pour or drink from a Store card.) Tj T* ET
+BT 1 0 0 1 31.1811 503.3976 Tm (Also free, any number of times: pour or drink from a Store card.) Tj T* ET
 0 0 0 RG
 .6 w
 1 J
@@ -11709,13 +11715,13 @@ S
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 32.59843 477.6378 Tm (Drunk +1 for each spirit, bitters, cointreau or vermouth you drink.) Tj T* ET
+BT 1 0 0 1 32.59843 477.6378 Tm (Drunk Level +1 for each spirit, bitters, cointreau or vermouth you) Tj T* ET
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 32.59843 468.6378 Tm (None of those? Sober up 1 for each mixer, lemon or sugar.) Tj T* ET
+BT 1 0 0 1 32.59843 468.6378 Tm (drink. None of those? Sober up 1 for each mixer, lemon or sugar.) Tj T* ET
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 32.59843 459.6378 Tm (Out if drunk goes above 5 or your bladder overflows.) Tj T* ET
+BT 1 0 0 1 32.59843 459.6378 Tm (Out if your Drunk Level goes above 5 or your bladder overflows.) Tj T* ET
 0 0 0 RG
 1.2 w
 1 J
@@ -11752,7 +11758,7 @@ BT 1 0 0 1 328.8189 335.9055 Tm (Pour) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 328.8189 325.9843 Tm (Take 3 chips + your drunk level, from the display, the specials tray or) Tj T* ET
+BT 1 0 0 1 328.8189 325.9843 Tm (Take 3 chips + your Drunk Level, from the display, the specials tray or) Tj T* ET
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
 BT 1 0 0 1 328.8189 317.3593 Tm (the bag. Each goes in a glass or down the hatch.) Tj T* ET
@@ -11797,39 +11803,42 @@ BT 1 0 0 1 328.8189 207.0531 Tm (Claim a card) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 328.8189 197.1319 Tm (Your bladder must hold its cost; the chips stay put. Karaoke: drunk 3+.) Tj T* ET
+BT 1 0 0 1 328.8189 197.1319 Tm (Your bladder must hold its cost; the chips stay put. Karaoke: Drunk) Tj T* ET
+0 0 0 rg
+BT /F1 7.5 Tf 9 TL ET
+BT 1 0 0 1 328.8189 188.5069 Tm (Level 3+.) Tj T* ET
 0 0 0 rg
 BT /F2 8.5 Tf 10.2 TL ET
-BT 1 0 0 1 328.8189 184.5384 Tm (Reserve an order) Tj T* ET
+BT 1 0 0 1 328.8189 175.9134 Tm (Reserve an order) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 328.8189 174.6171 Tm (Only you can serve it. One at a time.) Tj T* ET
+BT 1 0 0 1 328.8189 165.9921 Tm (Only you can serve it. One at a time.) Tj T* ET
 0 0 0 rg
 BT /F2 8.5 Tf 10.2 TL ET
-BT 1 0 0 1 328.8189 162.0236 Tm (Clear the orders) Tj T* ET
+BT 1 0 0 1 328.8189 153.3986 Tm (Clear the orders) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 328.8189 152.1024 Tm (Drunk 2+. Deal three new ones.) Tj T* ET
+BT 1 0 0 1 328.8189 143.4774 Tm (Drunk Level 2+. Deal three new ones.) Tj T* ET
 0 0 0 rg
 BT /F2 8.5 Tf 10.2 TL ET
-BT 1 0 0 1 328.8189 139.5089 Tm (Swipe the ability cards) Tj T* ET
+BT 1 0 0 1 328.8189 130.8839 Tm (Swipe the ability cards) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 328.8189 129.5876 Tm (Drunk 3+. Deal five new ones.) Tj T* ET
+BT 1 0 0 1 328.8189 120.9626 Tm (Drunk Level 3+. Deal five new ones.) Tj T* ET
 0 0 0 rg
 BT /F2 8.5 Tf 10.2 TL ET
-BT 1 0 0 1 328.8189 116.9941 Tm (Free-action card) Tj T* ET
+BT 1 0 0 1 328.8189 108.3691 Tm (Free-action card) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 328.8189 107.0728 Tm (Do the action it makes free.) Tj T* ET
+BT 1 0 0 1 328.8189 98.44783 Tm (Do the action it makes free.) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 328.8189 91.07776 Tm (Also free, any number of times: pour or drink from a Store card.) Tj T* ET
+BT 1 0 0 1 328.8189 82.45276 Tm (Also free, any number of times: pour or drink from a Store card.) Tj T* ET
 0 0 0 RG
 .6 w
 1 J
@@ -11849,13 +11858,13 @@ S
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 330.2362 56.69291 Tm (Drunk +1 for each spirit, bitters, cointreau or vermouth you drink.) Tj T* ET
+BT 1 0 0 1 330.2362 56.69291 Tm (Drunk Level +1 for each spirit, bitters, cointreau or vermouth you) Tj T* ET
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 330.2362 47.69291 Tm (None of those? Sober up 1 for each mixer, lemon or sugar.) Tj T* ET
+BT 1 0 0 1 330.2362 47.69291 Tm (drink. None of those? Sober up 1 for each mixer, lemon or sugar.) Tj T* ET
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 330.2362 38.69291 Tm (Out if drunk goes above 5 or your bladder overflows.) Tj T* ET
+BT 1 0 0 1 330.2362 38.69291 Tm (Out if your Drunk Level goes above 5 or your bladder overflows.) Tj T* ET
 0 0 0 RG
 1.2 w
 1 J
@@ -11892,7 +11901,7 @@ BT 1 0 0 1 328.8189 756.8504 Tm (Pour) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 328.8189 746.9291 Tm (Take 3 chips + your drunk level, from the display, the specials tray or) Tj T* ET
+BT 1 0 0 1 328.8189 746.9291 Tm (Take 3 chips + your Drunk Level, from the display, the specials tray or) Tj T* ET
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
 BT 1 0 0 1 328.8189 738.3041 Tm (the bag. Each goes in a glass or down the hatch.) Tj T* ET
@@ -11937,39 +11946,42 @@ BT 1 0 0 1 328.8189 627.998 Tm (Claim a card) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 328.8189 618.0768 Tm (Your bladder must hold its cost; the chips stay put. Karaoke: drunk 3+.) Tj T* ET
+BT 1 0 0 1 328.8189 618.0768 Tm (Your bladder must hold its cost; the chips stay put. Karaoke: Drunk) Tj T* ET
+0 0 0 rg
+BT /F1 7.5 Tf 9 TL ET
+BT 1 0 0 1 328.8189 609.4518 Tm (Level 3+.) Tj T* ET
 0 0 0 rg
 BT /F2 8.5 Tf 10.2 TL ET
-BT 1 0 0 1 328.8189 605.4833 Tm (Reserve an order) Tj T* ET
+BT 1 0 0 1 328.8189 596.8583 Tm (Reserve an order) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 328.8189 595.562 Tm (Only you can serve it. One at a time.) Tj T* ET
+BT 1 0 0 1 328.8189 586.937 Tm (Only you can serve it. One at a time.) Tj T* ET
 0 0 0 rg
 BT /F2 8.5 Tf 10.2 TL ET
-BT 1 0 0 1 328.8189 582.9685 Tm (Clear the orders) Tj T* ET
+BT 1 0 0 1 328.8189 574.3435 Tm (Clear the orders) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 328.8189 573.0472 Tm (Drunk 2+. Deal three new ones.) Tj T* ET
+BT 1 0 0 1 328.8189 564.4222 Tm (Drunk Level 2+. Deal three new ones.) Tj T* ET
 0 0 0 rg
 BT /F2 8.5 Tf 10.2 TL ET
-BT 1 0 0 1 328.8189 560.4537 Tm (Swipe the ability cards) Tj T* ET
+BT 1 0 0 1 328.8189 551.8287 Tm (Swipe the ability cards) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 328.8189 550.5325 Tm (Drunk 3+. Deal five new ones.) Tj T* ET
+BT 1 0 0 1 328.8189 541.9075 Tm (Drunk Level 3+. Deal five new ones.) Tj T* ET
 0 0 0 rg
 BT /F2 8.5 Tf 10.2 TL ET
-BT 1 0 0 1 328.8189 537.939 Tm (Free-action card) Tj T* ET
+BT 1 0 0 1 328.8189 529.314 Tm (Free-action card) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 328.8189 528.0177 Tm (Do the action it makes free.) Tj T* ET
+BT 1 0 0 1 328.8189 519.3927 Tm (Do the action it makes free.) Tj T* ET
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 328.8189 512.0226 Tm (Also free, any number of times: pour or drink from a Store card.) Tj T* ET
+BT 1 0 0 1 328.8189 503.3976 Tm (Also free, any number of times: pour or drink from a Store card.) Tj T* ET
 0 0 0 RG
 .6 w
 1 J
@@ -11989,13 +12001,13 @@ S
 0 0 0 rg
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 330.2362 477.6378 Tm (Drunk +1 for each spirit, bitters, cointreau or vermouth you drink.) Tj T* ET
+BT 1 0 0 1 330.2362 477.6378 Tm (Drunk Level +1 for each spirit, bitters, cointreau or vermouth you) Tj T* ET
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 330.2362 468.6378 Tm (None of those? Sober up 1 for each mixer, lemon or sugar.) Tj T* ET
+BT 1 0 0 1 330.2362 468.6378 Tm (drink. None of those? Sober up 1 for each mixer, lemon or sugar.) Tj T* ET
 0 0 0 rg
 BT /F1 7.5 Tf 9 TL ET
-BT 1 0 0 1 330.2362 459.6378 Tm (Out if drunk goes above 5 or your bladder overflows.) Tj T* ET
+BT 1 0 0 1 330.2362 459.6378 Tm (Out if your Drunk Level goes above 5 or your bladder overflows.) Tj T* ET
 .603922 .603922 .603922 RG
 .4 w
 1 J
@@ -12258,7 +12270,7 @@ endstream
 endobj
 46 0 obj
 <<
-/Length 2752
+/Length 2758
 >>
 stream
 1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
@@ -12267,7 +12279,7 @@ BT /F2 14 Tf 16.8 TL ET
 BT 1 0 0 1 18.4252 802.2047 Tm (ORDERS) Tj T* ET
 0 0 0 rg
 BT /F1 7 Tf 8.4 TL ET
-BT 1 0 0 1 18.4252 786.6142 Tm (Deal 3 orders face up. Serve one and deal the next. Clear the row at drunk 2+. When the deck runs out, shuffle the discards.) Tj T* ET
+BT 1 0 0 1 18.4252 786.6142 Tm (Deal 3 orders face up. Serve one and deal the next. Clear the row at Drunk Level 2+. When the deck runs out, shuffle the discards.) Tj T* ET
 .603922 .603922 .603922 RG
 .8 w
 1 J
@@ -12377,7 +12389,7 @@ endstream
 endobj
 47 0 obj
 <<
-/Length 3734
+/Length 3740
 >>
 stream
 1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
@@ -12386,7 +12398,7 @@ BT /F2 14 Tf 16.8 TL ET
 BT 1 0 0 1 46.77165 555.5906 Tm (ABILITY CARDS) Tj T* ET
 0 0 0 rg
 BT /F1 7 Tf 8.4 TL ET
-BT 1 0 0 1 46.77165 540 Tm (Deal 5 face up. Claim one and deal the next. Swipe the row at drunk 3+. When the deck runs out, shuffle the discards.) Tj T* ET
+BT 1 0 0 1 46.77165 540 Tm (Deal 5 face up. Claim one and deal the next. Swipe the row at Drunk Level 3+. When the deck runs out, shuffle the discards.) Tj T* ET
 .603922 .603922 .603922 RG
 .8 w
 1 J
@@ -17639,23 +17651,23 @@ xref
 0000005216 00000 n 
 0000005402 00000 n 
 0000015119 00000 n 
-0000051175 00000 n 
-0000095520 00000 n 
-0000141062 00000 n 
-0000183981 00000 n 
-0000220859 00000 n 
-0000237169 00000 n 
-0000251104 00000 n 
-0000265039 00000 n 
-0000278974 00000 n 
-0000292909 00000 n 
-0000305450 00000 n 
-0000316675 00000 n 
-0000333073 00000 n 
-0000339066 00000 n 
-0000341870 00000 n 
-0000345656 00000 n 
-0000354207 00000 n 
+0000051205 00000 n 
+0000095575 00000 n 
+0000141117 00000 n 
+0000184036 00000 n 
+0000220914 00000 n 
+0000237224 00000 n 
+0000251165 00000 n 
+0000265106 00000 n 
+0000279047 00000 n 
+0000292988 00000 n 
+0000305529 00000 n 
+0000316754 00000 n 
+0000333586 00000 n 
+0000339579 00000 n 
+0000342389 00000 n 
+0000346181 00000 n 
+0000354732 00000 n 
 trailer
 <<
 /ID 
@@ -17667,5 +17679,5 @@ trailer
 /Size 50
 >>
 startxref
-504902
+505427
 %%EOF

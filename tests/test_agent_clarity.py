@@ -35,7 +35,7 @@ def test_card_costs_say_exactly_what_the_bladder_needs():
     soda = {"card_type": "refresher", "mixer_type": "SODA"}
     assert "2 of the same mixer" in cost_text(soda) and "SODA" in cost_text(soda)
     karaoke = {"card_type": "karaoke", "spirit_type": "WHISKEY"}
-    assert cost_text(karaoke) == "2 WHISKEY in your bladder and drunk level 3+"
+    assert cost_text(karaoke) == "2 WHISKEY in your bladder and Drunk Level 3+"
 
 
 def test_table_view_adds_cost_and_effect_text_to_cards_but_not_orders():
@@ -69,7 +69,7 @@ def test_get_rules_text_covers_the_hidden_rules():
         "Only a Store card moves",
         "mixers/lemon/sugar do **not** sober",
         "never in the middle of a",
-        "3 + your drunk level",
+        "3 + your Drunk Level",
         "not refilled during your",
         "Order bonuses do **not** need a reservation",
         "**No triples:**",

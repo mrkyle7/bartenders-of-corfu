@@ -94,7 +94,7 @@ h1, h2, p { margin: 0; }
     font: 800 11px/1 var(--ui);
 }
 .ov-name { font-weight: 800; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-stats { color: var(--whitewash-dim); white-space: nowrap; }
+.ov-stats { color: var(--whitewash-dim); }
 .ov-stats b { color: var(--whitewash); }
 .home:hover { color: var(--whitewash); }
 .wordmark {

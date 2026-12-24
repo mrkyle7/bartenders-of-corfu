@@ -57,7 +57,7 @@ _MIXERS = {Ingredient.SODA, Ingredient.TONIC, Ingredient.COLA, Ingredient.CRANBE
 SCORE_TO_WIN = 40
 KARAOKE_CARDS_TO_WIN = 3
 MAX_DRUNK_LEVEL = 5
-# Clearing the orders row needs drunk 2+ and swiping the ability row drunk 3+;
+# Clearing the orders row needs Drunk Level 2+ and swiping the ability row Drunk Level 3+;
 # each is a free action once a turn.
 MIN_DRUNK_TO_REFRESH = 2
 MIN_DRUNK_TO_SWIPE = 3
@@ -544,7 +544,7 @@ def _check_last_player_standing(gs: GameState) -> bool:
 def _apply_drunk_modifier(
     gs: GameState, player_id: UUID, ingredients: list[Ingredient]
 ):
-    """Apply drunk level changes for a batch of drunk ingredients.
+    """Apply Drunk Level changes for a batch of drunk ingredients.
 
     Refresher cards make their mixer type always contribute -1 (hot mixers),
     even when spirits are consumed. Plain mixers only sober when no spirits.
@@ -582,7 +582,7 @@ def _apply_drunk_modifier(
 
 
 def _drink_ingredient(gs: GameState, player_id: UUID, ingredient: Ingredient):
-    """Add one spirit or mixer to the bladder (drunk level is NOT adjusted here).
+    """Add one spirit or mixer to the bladder (Drunk Level is NOT adjusted here).
 
     Callers must call _apply_drunk_modifier after processing the full batch.
     """
@@ -668,7 +668,7 @@ def card_payment(
     """The bladder ingredients that meet a card's cost, or None if they don't.
 
     The cost is only checked: claiming leaves it in the bladder. A karaoke
-    song also needs drunk 3+. ``pay_with`` picks what meets the cost where
+    song also needs Drunk Level 3+. ``pay_with`` picks what meets the cost where
     there's a choice: the spirit for a cup doubler or an ice card (any
     spirit with enough will do without it). Specials never meet a card's cost.
     """
@@ -1439,7 +1439,7 @@ def claim_card(
         raise GameException("Card has no spirit type", status_code=500)
     if card_type == "karaoke" and ps.drunk_level < MIN_DRUNK_TO_SING:
         raise GameException(
-            f"You need to be drunk level {MIN_DRUNK_TO_SING}+ to sing karaoke; "
+            f"You need to be Drunk Level {MIN_DRUNK_TO_SING}+ to sing karaoke; "
             f"you are at {ps.drunk_level}",
             status_code=400,
         )
@@ -1532,7 +1532,7 @@ def drink_stored_spirit(
     """DrinkStoredSpirit — free action (does not end turn).
 
     Moves spirits from a store card into the bladder and applies drunk modifier.
-    Players can use this at any time during their turn to increase drunk level
+    Players can use this at any time during their turn to increase Drunk Level
     (e.g. to qualify for RefreshCardRow).
     """
     gs = _deep_copy_state(gs)
@@ -1658,9 +1658,9 @@ def refresh_card_row(
     """Clear a row of the market and deal a fresh one.
 
     Row 1 (the karaoke row of older games) is never cleared.
-    Row 2 (orders): a free action once a turn, at drunk 2+. Nothing like
+    Row 2 (orders): a free action once a turn, at Drunk Level 2+. Nothing like
     wiping out the order a rival was one ingredient away from.
-    Row 3 (abilities): a free action once a turn, at drunk 3+.
+    Row 3 (abilities): a free action once a turn, at Drunk Level 3+.
     Cleared cards go on their deck's discard pile, shuffled back in once
     the deck runs out.
     """
@@ -1695,7 +1695,7 @@ def refresh_card_row(
 
     if ps.drunk_level < needed:
         raise GameException(
-            f"Must be drunk level {needed}+ to clear row {row_position}; "
+            f"Must be Drunk Level {needed}+ to clear row {row_position}; "
             f"you are at {ps.drunk_level}",
             status_code=400,
         )

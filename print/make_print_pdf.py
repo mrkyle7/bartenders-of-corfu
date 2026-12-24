@@ -284,7 +284,7 @@ def icon_refresher(c, cx, cy):
     stroke(c, 1.1)
     poly(c, [(cx + 8, cy + 7), (cx + 8, cy - 5)])
     poly(c, [(cx + 5.5, cy - 2.5), (cx + 8, cy - 5.5), (cx + 10.5, cy - 2.5)])
-    text(c, cx + 8, cy - 10, "-1 drunk", 6, "Helvetica-Bold", "center")
+    text(c, cx + 8, cy - 10, "-1 Drunk Level", 6, "Helvetica-Bold", "center")
 
 
 def icon_straw(c, cx, cy):
@@ -578,7 +578,7 @@ def ability_cards():
                 dark=s == "TEQUILA",
                 icon=icon_mic,
                 cost=[s, s],
-                cost_text="+ drunk 3 or more",
+                cost_text="+ Drunk Level 3 or more",
                 effect="Get up and sing! Sing three karaoke songs and you win on the spot. "
                 "The cost stays in your bladder.",
                 points=5,
@@ -898,12 +898,12 @@ def player_mat(c):
 
     # drunk track
     dy = bottom - 24
-    text(c, rx0, dy + 20.3, "DRUNK TRACK", 11, "Helvetica-Bold")
+    text(c, rx0, dy + 20.3, "DRUNK LEVEL", 11, "Helvetica-Bold")
     text(
         c,
         rx0 + 30,
         dy + 20.3,
-        "Drunk 2+: clear orders. 3+: swipe abilities, sing karaoke. Above 5: you're out.",
+        "Drunk Level 2+: clear orders. 3+: swipe abilities, sing karaoke. Above 5: you're out.",
         6.3,
     )
     levels = [
@@ -1200,7 +1200,7 @@ def pour_mat(c, y0, who):
         c,
         45,
         y0 + hh - 19.5,
-        "your glasses and the mouth's to your bladder, then change your drunk level once.",
+        "your glasses and the mouth's to your bladder, then change your Drunk Level once.",
         7,
     )
     for i, gx in enumerate((32, 76)):
@@ -1234,7 +1234,7 @@ def pour_mats(c):
 CRIB_MAIN = [
     (
         "Pour",
-        "Take 3 chips + your drunk level, from the display, the specials tray or the bag. "
+        "Take 3 chips + your Drunk Level, from the display, the specials tray or the bag. "
         "Each goes in a glass or down the hatch.",
     ),
     ("Serve", "Sell one glass or both. A matching order pays its bonus too."),
@@ -1247,11 +1247,11 @@ CRIB_MAIN = [
 CRIB_FREE = [
     (
         "Claim a card",
-        "Your bladder must hold its cost; the chips stay put. Karaoke: drunk 3+.",
+        "Your bladder must hold its cost; the chips stay put. Karaoke: Drunk Level 3+.",
     ),
     ("Reserve an order", "Only you can serve it. One at a time."),
-    ("Clear the orders", "Drunk 2+. Deal three new ones."),
-    ("Swipe the ability cards", "Drunk 3+. Deal five new ones."),
+    ("Clear the orders", "Drunk Level 2+. Deal three new ones."),
+    ("Swipe the ability cards", "Drunk Level 3+. Deal five new ones."),
     ("Free-action card", "Do the action it makes free."),
 ]
 
@@ -1295,9 +1295,9 @@ def crib_sheet(c, x0, y0):
         x + 0.5,
         y0 + 20,
         tw - 1,
-        "Drunk +1 for each spirit, bitters, cointreau or vermouth you drink. None of those? "
+        "Drunk Level +1 for each spirit, bitters, cointreau or vermouth you drink. None of those? "
         "Sober up 1 for each mixer, lemon or sugar.\n"
-        "Out if drunk goes above 5 or your bladder overflows.",
+        "Out if your Drunk Level goes above 5 or your bladder overflows.",
         7.5,
         lead=1.2,
     )
@@ -1361,7 +1361,7 @@ def orders_sheet(c):
         c,
         "ORDERS",
         "Deal 3 orders face up. Serve one and deal the next. "
-        "Clear the row at drunk 2+. When the deck runs out, shuffle the discards.",
+        "Clear the row at Drunk Level 2+. When the deck runs out, shuffle the discards.",
         [
             (0, 0, "1", None, "row"),
             (1, 0, "2", None, "row"),
@@ -1377,7 +1377,7 @@ def ability_sheet(c):
         c,
         "ABILITY CARDS",
         "Deal 5 face up. Claim one and deal the next. "
-        "Swipe the row at drunk 3+. When the deck runs out, shuffle the discards.",
+        "Swipe the row at Drunk Level 3+. When the deck runs out, shuffle the discards.",
         [
             (0, 0, "1", None, "row"),
             (1, 0, "2", None, "row"),

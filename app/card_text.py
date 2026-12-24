@@ -18,8 +18,8 @@ def cost_text(card: dict) -> str | None:
     kind = card.get("card_type")
     if kind == "karaoke":
         return (
-            f"{KARAOKE_SPIRITS} {_spirit(card)} in your bladder and drunk "
-            f"level {MIN_DRUNK_TO_SING}+"
+            f"{KARAOKE_SPIRITS} {_spirit(card)} in your bladder and Drunk "
+            f"Level {MIN_DRUNK_TO_SING}+"
         )
     if kind == "store":
         return f"1 {_spirit(card)} in your bladder"
