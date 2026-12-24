@@ -24,7 +24,7 @@ You are a busy bartender in a bustling bar in Corfu. Make drinks and cocktails t
 - **Orders row:** 3 drinks the punters are calling for, dealt from 22 order cards.
 - **Ability row:** 5 cards dealt from the ability deck: the 22 ability cards and all 5 karaoke songs (one per spirit), shuffled together.
 
-**Your mat** has two glasses, a bladder with 8 spaces, a drunk track and 4 toilet tokens.
+**Your mat** has two glasses, a bladder with 8 spaces, a Drunk Level track and 4 toilet tokens.
 
 **Setting up:** put all the ingredients in the bag and draw onto the open display until it shows 5 spirits and mixers (a special that comes out goes to the specials tray and you keep drawing). Lay out the two rows. Everyone starts sober with an empty bladder, and the turn order is random.
 
@@ -42,8 +42,8 @@ Each turn you take **one main action**, and any **free actions** you have, befor
 **Free actions** (each once a turn):
 
 - Claim a card
-- Swipe the ability row (drunk 3 or more)
-- Clear the orders row (drunk 2 or more)
+- Swipe the ability row (Drunk Level 3 or more)
+- Clear the orders row (Drunk Level 2 or more)
 - Reserve an order (see "Orders")
 - Whatever your free-action cards give you (see "Cards")
 - Pour or drink from a Store card (any number of times)
@@ -54,14 +54,14 @@ Your turn ends once you've taken your main action and have no free action left t
 
 *The punters are waiting. Grab what you need, and whatever doesn't fit in a glass goes down the hatch.*
 
-- Take exactly **3 ingredients plus your drunk level**. At drunk 2 you take 5.
+- Take exactly **3 ingredients plus your Drunk Level**. At Drunk Level 2 you take 5.
 - Take them from the open display, the specials tray, blind from the bag, or any mix, in any order.
 - You can take several at once, but decide where every ingredient in your hand goes before taking more:
   - **Into a glass.** Each glass holds at most 5 spirits and mixers, plus up to 2 specials in the specials spaces at its top.
   - **Drink it.** It goes into your bladder (see "Having a drink").
 - Nothing goes back in the bag. A blind draw can hand you anything, specials included, and it's yours to pour or drink.
 - You can't pour if the bag, the display and the specials tray together hold fewer than you need.
-- When you've taken them all, your drunk level changes once for everything you drank. The gaps in the display stay empty until the next player's turn starts: they refill it from the bag then, so nobody sees what comes out before their own turn.
+- When you've taken them all, your Drunk Level changes once for everything you drank. The gaps in the display stay empty until the next player's turn starts: they refill it from the bag then, so nobody sees what comes out before their own turn.
 
 **Specials** (bitters, cointreau, lemon, sugar, vermouth) are for cocktails. A glass with a special in it can only be sold as the cocktail it makes. You might drink one instead, so a rival doesn't get it.
 
@@ -121,10 +121,10 @@ A served order goes on the order discard pile and the next one is dealt. Each gl
 *Bartending is thirsty work. A drink or two helps; too many and you're off in an ambulance.*
 
 - You drink ingredients as you take them, or drink a whole glass as your main action. **Everything you drink goes into your bladder.**
-- **Getting drunker:** each spirit, bitters, cointreau or vermouth drunk in the action raises your drunk level by 1. If you drank **none of those**, you sober up by 1 per mixer, lemon or sugar instead (never below sober).
-- **The drunk track:** 0 Sober, 1 Merry, 2 Tipsy, 3 Squiffy, 4 Sozzled, 5 Legless.
-- **Being drunk has its uses:** you take 3 ingredients plus your drunk level each turn, you can clear the orders at drunk 2 or more, and swipe the ability cards and sing karaoke at drunk 3 or more.
-- **Hospital:** above drunk 5 you're out of the game.
+- **Getting drunker:** each spirit, bitters, cointreau or vermouth drunk in the action raises your Drunk Level by 1. If you drank **none of those**, you sober up by 1 per mixer, lemon or sugar instead (never below sober).
+- **The Drunk Level track:** 0 Sober, 1 Merry, 2 Tipsy, 3 Squiffy, 4 Sozzled, 5 Legless.
+- **Being drunk has its uses:** you take 3 ingredients plus your Drunk Level each turn, you can clear the orders at Drunk Level 2 or more, and swipe the ability cards and sing karaoke at Drunk Level 3 or more.
+- **Hospital:** above Drunk Level 5 you're out of the game.
 
 ## Nipping to the loo
 
@@ -142,19 +142,19 @@ A served order goes on the order discard pile and the next one is dealt. Each gl
 **Claiming a card** (free action, once a turn):
 
 - Take a karaoke card or an ability card if your bladder holds its cost. The cost is only checked: those ingredients stay in your bladder. Stored spirits don't count.
-- A karaoke song also needs you to be **drunk 3 or more**.
+- A karaoke song also needs **Drunk Level 3 or more**.
 - A claimed card is replaced from the top of the ability deck; if the deck and its discard pile are both empty, the space stays empty.
 - Orders can't be claimed: you serve them by selling the drink (or reserve one, see "Orders").
 
 **Clearing the rows** (free actions, once a turn each):
 
-- **Swipe the ability row** (drunk 3 or more): put all five cards on the ability discard pile and deal five new ones.
-- **Clear the orders row** (drunk 2 or more): put all three orders on the order discard pile and deal three new ones. Perfect for wiping out the order a rival was one ingredient away from.
+- **Swipe the ability row** (Drunk Level 3 or more): put all five cards on the ability discard pile and deal five new ones.
+- **Clear the orders row** (Drunk Level 2 or more): put all three orders on the order discard pile and deal three new ones. Perfect for wiping out the order a rival was one ingredient away from.
 - When a deck runs out, shuffle its discard pile to make a new deck.
 
 | Card | Cost (in your bladder) | Points | What it does |
 |---|---|---|---|
-| Karaoke (one per spirit) | 2 of that spirit, and drunk 3 or more | 5 | Get up and sing! Claim three and you win. |
+| Karaoke (one per spirit) | 2 of that spirit, and Drunk Level 3 or more | 5 | Get up and sing! Claim three and you win. |
 | Store (one per spirit) | 1 of that spirit | 1 | All of that spirit in your bladder moves onto the card. Pour stored spirits into a glass or drink them whenever you like on your turn (free); a wee doesn't flush them. |
 | Refresher (one per mixer) | 2 of that mixer | 1 | That mixer always sobers you up by 1, even when you drink spirits with it. |
 | Cup doubler (Bendy Straw, Cocktail Umbrella) | 3 of any one spirit | 2 | Put it on one of your glasses for good: drinks sold from it score double, except cocktails. |

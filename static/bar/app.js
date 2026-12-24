@@ -1006,7 +1006,7 @@ function cardFace(card, { claimable, owner, index, compact, pile } = {}) {
     const short = Math.max(0, cost.length - have);
     const label = isOrder
         ? `${owner ? 'Reserved order' : 'Order'}: ${card.name}. ${cardText(card)}${owner ? ` Only ${owner === me.id ? 'you' : seatName(owner)} can serve it.` : ''}${claimable ? ' You can reserve it.' : ''}`
-        : `${card.name}, ${kind.label} card, ${plural(kind.points, 'point')}. ${cardText(card)} Costs ${costCaption(card)} in your bladder${card.card_type === 'karaoke' ? ', and drunk 3 or more' : ''}.${ps && short ? ` You need ${short} more.` : ''}${claimable ? ' You can claim it.' : ''}`;
+        : `${card.name}, ${kind.label} card, ${plural(kind.points, 'point')}. ${cardText(card)} Costs ${costCaption(card)} in your bladder${card.card_type === 'karaoke' ? ', and Drunk Level 3 or more' : ''}.${ps && short ? ` You need ${short} more.` : ''}${claimable ? ' You can claim it.' : ''}`;
     const subject = isOrder ? null : cardSubject(card);
     const specials = isOrder ? orderRecipe(card).specials : [];
 
@@ -1093,14 +1093,14 @@ function renderMarket() {
     const abilitySize = stage ? 3 : 5;
     return h('section.market', { 'aria-label': 'Cards', cls: stage ? '' : 'has-five' },
         stage ? h('div.card-row.is-karaoke', { 'aria-label': 'Karaoke stage', role: 'group' },
-            tag('Karaoke stage', 'Sing at drunk 3+ with 2 of the song’s spirit. Three songs wins.'),
+            tag('Karaoke stage', 'Sing at Drunk Level 3+ with 2 of the song’s spirit. Three songs wins.'),
             h('div.row-cards', {}, cells(1, 3))) : null,
         h('div.card-row', { 'aria-label': 'Orders', role: 'group' },
-            tag('Orders', 'Sell what they want for the bonus. Tap one to reserve it for yourself (free). Clear at drunk 2+ (free).', 2, 'Clear (free)'),
+            tag('Orders', 'Sell what they want for the bonus. Tap one to reserve it for yourself (free). Clear at Drunk Level 2+ (free).', 2, 'Clear (free)'),
             h('div.row-cards', {}, cells(2, 3)),
             cardBack(state.order_deck_size ?? 0, `Order deck, ${plural(state.order_deck_size ?? 0, 'order')}`, 'Orders', 'orders')),
         h('div.card-row.is-abilities', { 'aria-label': 'Ability and karaoke cards', role: 'group', cls: stage ? '' : 'is-five' },
-            tag('Ability cards', 'Karaoke songs turn up here too. Swipe at drunk 3+ (free).', 3, 'Swipe (free)'),
+            tag('Ability cards', 'Karaoke songs turn up here too. Swipe at Drunk Level 3+ (free).', 3, 'Swipe (free)'),
             h('div.row-cards', {}, cells(3, abilitySize)),
             cardBack(state.deck_size, `Ability deck, ${plural(state.deck_size, 'card')}`, 'Abilities', 'abilities')));
 }
@@ -1375,7 +1375,7 @@ function mouth() {
                 onclick: () => selectInHand(it.key),
             }))),
         drinks.length || already.length
-            ? h('span.mouth-note', { cls: after > MAX_DRUNK ? 'is-danger' : '', text: after > MAX_DRUNK ? 'Hospital!' : `Drunk ${after} after this turn` })
+            ? h('span.mouth-note', { cls: after > MAX_DRUNK ? 'is-danger' : '', text: after > MAX_DRUNK ? 'Hospital!' : `Drunk Level ${after} after this turn` })
             : null,
         soberNote(already, drinks.map((it) => it.name)));
 }
@@ -1439,9 +1439,9 @@ function drunkTrack(pid) {
             here ? h('span.pawn', { style: { '--seat': seatColour(pid) }, 'aria-hidden': 'true', 'data-m': `drunk-${pid}` }) : null);
     });
     const where = out ? 'in hospital' : `${DRUNK_LABELS[ps.drunk_level] ?? ''}, level ${ps.drunk_level} of ${MAX_DRUNK}`;
-    return h('div.drunk', { role: 'group', 'aria-label': `Drunk track: ${where}` },
+    return h('div.drunk', { role: 'group', 'aria-label': `Drunk Level: ${where}` },
         h('div.zone-head', {},
-            h('span.zone-name', { text: 'Drunk' }),
+            h('span.zone-name', { text: 'Drunk Level' }),
             h('span.zone-count', { text: out ? 'In hospital' : `Takes ${ps.take_count} a turn` })),
         h('ol.drunk-steps', {}, steps));
 }
@@ -1814,7 +1814,7 @@ function buildRecap(turn, theirs, before, after) {
             const newCards = (a.cards ?? []).filter((c) => !(b.cards ?? []).some((o) => o.id === c.id));
             for (const c of newCards) notes.push(`claimed ${c.name || 'a card'}`);
             if (a.drunk_level !== b.drunk_level) {
-                notes.push(a.drunk_level > b.drunk_level ? `drunk ${a.drunk_level} (+${a.drunk_level - b.drunk_level})` : `sobered up to ${a.drunk_level}`);
+                notes.push(a.drunk_level > b.drunk_level ? `Drunk Level ${a.drunk_level} (+${a.drunk_level - b.drunk_level})` : `sobered up to Drunk Level ${a.drunk_level}`);
             }
             const fill = (a.bladder ?? []).length;
             const was = (b.bladder ?? []).length;
@@ -1909,7 +1909,7 @@ function sheetGlasses() {
 }
 
 // A strip of every player at a glance, in the header that scrolls away:
-// points, drunk level, bladder, songs, and whose turn it is.
+// points, Drunk Level, bladder, songs, and whose turn it is.
 function renderOverview() {
     const box = $('overview');
     if (!box) return;
@@ -1929,7 +1929,7 @@ function renderOverview() {
                 cls: `${turn ? 'is-turn' : ''}${out ? ' is-out' : ''}${pid === me.id ? ' is-mine' : ''}`,
                 style: { '--seat': seatColour(pid) },
                 'aria-label': `${pid === me.id ? 'You' : seatName(pid)}: ${plural(ps.points, 'point')} of ${target}, `
-                    + `${out ?? `drunk ${ps.drunk_level}`}, bladder ${ps.bladder.length} of ${ps.bladder_capacity}`
+                    + `${out ?? `Drunk Level ${ps.drunk_level}`}, bladder ${ps.bladder.length} of ${ps.bladder_capacity}`
                     + `${songs ? `, ${plural(songs, 'song')}` : ''}${first ? ', starting player' : ''}${turn ? ', playing now' : ''}`,
             },
             h('span.pawn', { 'aria-hidden': 'true' }),
@@ -1938,7 +1938,7 @@ function renderOverview() {
             h('span.ov-stats', { 'aria-hidden': 'true' },
                 h('b', { text: `${ps.points}` }), ' pts',
                 h('span.ov-sep', { text: ' · ' }),
-                out ?? `drunk ${ps.drunk_level}`,
+                out ?? `Drunk Level ${ps.drunk_level}`,
                 h('span.ov-sep', { text: ' · ' }),
                 `bladder ${ps.bladder.length}/${ps.bladder_capacity}`,
                 songs ? h('span', { text: ` · 🎤${songs}` }) : null));

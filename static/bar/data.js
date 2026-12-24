@@ -144,7 +144,7 @@ export function cardText(card) {
     const spirit = ING[card.spirit_type]?.label;
     const mixer = ING[card.mixer_type]?.label;
     switch (card.card_type) {
-        case 'karaoke': return 'Sing when you’re drunk 3 or more. Three songs and you win on the spot.';
+        case 'karaoke': return 'Sing at Drunk Level 3 or more. Three songs and you win on the spot.';
         case 'store': return `Keeps your ${spirit} out of your bladder. Pour it or drink it whenever you like.`;
         case 'refresher': return `Every ${mixer} you drink sobers you up by one, even with spirits.`;
         case 'cup_doubler': return 'Goes on one glass for good: drinks from it score double (not cocktails).';
@@ -163,7 +163,7 @@ export function cardText(card) {
 // 'ANY_SPIRIT' means one spirit of your choice.
 export function cardCost(card) {
     switch (card.card_type) {
-        case 'karaoke': return Array(2).fill(card.spirit_type); // and drunk 3+
+        case 'karaoke': return Array(2).fill(card.spirit_type); // and Drunk Level 3+
         case 'free_action': return Array(3).fill(card.spirit_type);
         case 'store': return [card.spirit_type];
         case 'specialist': return Array(2).fill(card.spirit_type);
@@ -211,14 +211,14 @@ export const RULES = [
             'The bag holds every ingredient: spirits, mixers, and two each of the purple specials (bitters, cointreau, lemon, sugar, vermouth).',
             'The open display shows five spirits and mixers for anyone to take. A special that comes out while refilling it goes to the specials tray, also for anyone.',
             'Two rows of cards: three orders the punters are calling for, and five ability cards that help you. The five karaoke songs are shuffled in with the ability cards, so they turn up there too.',
-            'Your mat: two glasses, a bladder of 8 spaces, the drunk track and 4 toilet tokens.',
+            'Your mat: two glasses, a bladder of 8 spaces, the Drunk Level track and 4 toilet tokens.',
         ],
     },
     {
         title: 'Your turn',
         items: [
             'One main action: pour (take ingredients), serve (sell one or both glasses), drink a glass, or go for a wee.',
-            'Free actions, each once a turn, before or after: claim a card, clear the orders (drunk 2 or more), swipe the ability cards (drunk 3 or more), and whatever your free-action cards give you. Pouring or drinking from a Store card is free too.',
+            'Free actions, each once a turn, before or after: claim a card, clear the orders (Drunk Level 2 or more), swipe the ability cards (Drunk Level 3 or more), and whatever your free-action cards give you. Pouring or drinking from a Store card is free too.',
             'Your turn ends when your main action is done and nothing free is left that you could use. You can end it early after your main action.',
         ],
     },
@@ -226,7 +226,7 @@ export const RULES = [
         title: 'Pouring',
         lead: 'The punters are waiting. Grab what you need, and whatever doesn’t fit in a glass goes down the hatch.',
         items: [
-            'Take exactly 3 plus your drunk level, from the display, the specials tray, blind from the bag, or any mix.',
+            'Take exactly 3 plus your Drunk Level, from the display, the specials tray, blind from the bag, or any mix.',
             'Put each one in a glass or drink it before you take more. A glass holds five spirits and mixers, plus two specials in the specials spaces at its top. Nothing goes back, and a blind draw can hand you anything, specials included.',
             'Specials are for cocktails: a glass with one in it only sells as the cocktail it makes. You might drink one so a rival can’t have it.',
         ],
@@ -249,9 +249,9 @@ export const RULES = [
         lead: 'Bartending is thirsty work. A drink or two helps; too many and you’re off in an ambulance.',
         items: [
             'Drink ingredients as you take them, or a whole glass as your main action. Everything you drink goes into your bladder.',
-            'After each action: +1 drunk for every spirit, bitters, cointreau or vermouth you drank. If you drank none of those, you sober up 1 for each mixer, lemon or sugar instead.',
-            'The drunk track: 0 Sober, 1 Merry, 2 Tipsy, 3 Squiffy, 4 Sozzled, 5 Legless. Above 5 it’s hospital, and you’re out of the game.',
-            'Being drunk has its uses: you take more ingredients each turn, can clear the orders at drunk 2, and swipe the ability cards and sing karaoke at drunk 3.',
+            'After each action: +1 Drunk Level for every spirit, bitters, cointreau or vermouth you drank. If you drank none of those, you sober up 1 for each mixer, lemon or sugar instead.',
+            'The Drunk Level track: 0 Sober, 1 Merry, 2 Tipsy, 3 Squiffy, 4 Sozzled, 5 Legless. Above 5 it’s hospital, and you’re out of the game.',
+            'Being drunk has its uses: you take more ingredients each turn, can clear the orders at Drunk Level 2, and swipe the ability cards and sing karaoke at Drunk Level 3.',
         ],
     },
     {
@@ -268,10 +268,10 @@ export const RULES = [
         lead: 'What you’ve drunk earns them.',
         items: [
             'Claim a card (free, once a turn) if your bladder holds its cost. The cost is only checked: it stays in your bladder. Stored spirits and specials don’t count.',
-            'Karaoke: get up and sing! A song needs 2 of its spirit and you drunk 3 or more, wherever it turns up. Sing three and you win.',
+            'Karaoke: get up and sing! A song needs 2 of its spirit and Drunk Level 3 or more, wherever it turns up. Sing three and you win.',
             'Ability cards: Store (keep a spirit on the card to pour or drink later), Refresher (a mixer that always sobers you), Cup doubler (a glass that scores double), Specialist (+2 on drinks with its spirit), Ice (costs 2 of any one spirit; 2 ice tokens, each sells a double with no mixer on the rocks, then it’s gone), and free-action cards that make taking, selling or weeing free. The card says what it does.',
             'Free-action cards: that action becomes free, before or after your main action, still once a turn. Done first, it can stand in for your main action.',
-            'Clearing the orders (drunk 2 or more) or swiping the abilities (drunk 3 or more) is free, once a turn each: the whole row is discarded and a fresh one is dealt. When a deck runs out, its discards are shuffled to make a new one.',
+            'Clearing the orders (Drunk Level 2 or more) or swiping the abilities (Drunk Level 3 or more) is free, once a turn each: the whole row is discarded and a fresh one is dealt. When a deck runs out, its discards are shuffled to make a new one.',
         ],
     },
     {

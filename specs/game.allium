@@ -24,8 +24,8 @@ config {
     -- Points that start the last round, by player count: 40 / 35 / 30 for 2 / 3 / 4
     score_to_win: Integer = 40            -- two players; see score_to_win_for
     karaoke_cards_to_win: Integer = 3     -- claiming this many karaoke cards = instant win
-    min_drunk_to_refresh: Integer = 2     -- drunk level required to clear the orders row
-    min_drunk_to_swipe: Integer = 3       -- drunk level required to swipe the ability row
+    min_drunk_to_refresh: Integer = 2     -- Drunk Level required to clear the orders row
+    min_drunk_to_swipe: Integer = 3       -- Drunk Level required to swipe the ability row
     max_specials_per_player: Integer = 2  -- games with special dice only (see LegacySpecials)
     karaoke_card_total: Integer = 5       -- total karaoke cards in the game
 }
@@ -299,7 +299,7 @@ rule DrawSpecialIngredient {
 
 rule DrinkIngredient {
     -- Called during TakeIngredients or DrinkCup for each spirit, mixer or special consumed.
-    -- Drunk level is NOT adjusted per ingredient; it is assessed once at end of turn
+    -- Drunk Level is NOT adjusted per ingredient; it is assessed once at end of turn
     -- via ApplyDrunkModifier after all ingredients for that action have been consumed.
     when: DrinkIngredient(player, ingredient)
     requires: player.status = active
