@@ -1762,6 +1762,10 @@ async function loadRecap() {
     }
 }
 
+// A running joke for one player, who only ever makes cocktails.
+const COCKTAIL_FAN = 'dan';
+const isCocktailFan = () => (me?.username ?? '').trim().toLowerCase() === COCKTAIL_FAN;
+
 const recapKey = () => `bar-recap-${gameId}`;
 function recapSeen(turn) {
     try { return localStorage.getItem(recapKey()) === String(turn); } catch { return false; }
@@ -1839,6 +1843,7 @@ function recapSheet() {
     const r = recap;
     if (!r || !hasRecap()) return h('p.recap-lead', { text: 'Nothing new since your last turn.' });
     return h('section.recap', { 'aria-label': 'Since your last turn' },
+        isCocktailFan() ? h('p.recap-note', { text: 'Note: you are allowed to make other things than cocktails!' }) : null,
         h('p.recap-lead', { text: 'Since your last turn:' }),
         r.turns.map((t) => h('section.recap-turn', { style: { '--seat': seatColour(t.pid) } },
             h('h3.recap-who', {}, h('span.pawn', { 'aria-hidden': 'true' }), h('span', { text: `${seatName(t.pid)}’s turn` })),
