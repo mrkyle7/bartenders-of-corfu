@@ -2017,11 +2017,46 @@ function housekeeping() {
             bits.push(h('button.btn.tiny.quiet', { type: 'button', onclick: () => askLeave('cancel'), text: 'Call off the game', 'data-k': 'call-off' }));
         }
     }
-    if (!bits.length && !ui.leaving) return null;
+    if (gameOver()) bits.push(rematchButton('btn.tiny', 'rematch-table'));
+    if (!bits.some(Boolean) && !ui.leaving) return null;
     return h('nav.housekeeping', { 'aria-label': 'Game options' }, bits, leaveConfirm());
 }
 
 // ─── Game over ──────────────────────────────────────────────────────────────
+
+const gameOver = () => game.status === 'ENDED' || !!gs()?.winner;
+
+// The first to ask sets the rematch up; everyone else joins that one.
+function rematchButton(spec, key) {
+    const r = game.rematch;
+    if (!isMember() || (r?.status === 'STARTED' && !r.joined)) return null;
+    return h(`button.${spec}`, {
+        type: 'button', 'data-k': key,
+        text: !r ? 'Rematch' : r.joined ? 'Go to the rematch' : `Join ${seatName(r.host)}'s rematch`,
+        'aria-label': r ? undefined : 'Play again with the same players',
+        onclick: () => act(async () => {
+            const { id } = await api.rematch(gameId);
+            window.location.href = `/bar?id=${id}`;
+            return null;
+        }),
+    });
+}
+
+// Kept up to date while the end screen is showing: someone may ask for a
+// rematch while you're reading the scores.
+function endingRematch() {
+    const r = game.rematch;
+    const news = !r || r.joined ? ''
+        : r.status === 'STARTED' ? 'The rematch has started without you.' : `${seatName(r.host)} wants a rematch!`;
+    const said = $('endingRematch');
+    if (said.textContent !== news) said.textContent = news;
+    const holder = $('endingRematchButton');
+    const button = rematchButton('btn.go', 'rematch');
+    if (holder.textContent === (button?.textContent ?? '')) return;
+    const focused = holder.contains(document.activeElement);
+    holder.replaceChildren(...[button].filter(Boolean));
+    if (focused) button?.focus();
+}
 
 const songsSung = (ps) => ps.cards.filter((c) => c.card_type === 'karaoke').length;
 
@@ -2095,12 +2130,14 @@ function standingNote(pid, ps, state, how) {
 function ending() {
     const box = $('ending');
     const state = gs();
-    const over = game.status === 'ENDED' || !!state?.winner;
-    if (!over) {
+    if (!gameOver()) {
         box.hidden = true;
         return;
     }
-    if (endingShown) return;
+    if (endingShown) {
+        endingRematch();
+        return;
+    }
     endingShown = true;
     const standings = seatOrder().map((pid) => ({ pid, ps: state.player_states[pid] }))
         .sort((a, b) => (b.pid === state.winner) - (a.pid === state.winner) || b.ps.points - a.ps.points);
@@ -2118,11 +2155,14 @@ function ending() {
                 h('b', { text: plural(ps.points, 'point') }),
                 breakdownView(ps));
         })),
+        h('p.ending-rematch', { id: 'endingRematch', role: 'status' }),
         h('div.ending-buttons', {},
-            h('a.btn.go', { href: '/', text: 'Back to the games' }),
+            h('span', { id: 'endingRematchButton' }),
+            h('a.btn', { href: '/', text: 'Back to the games' }),
             h('button.btn', { type: 'button', onclick: () => { box.hidden = true; }, text: 'Look at the table' }))));
     box.hidden = false;
-    box.querySelector('.btn.go')?.focus();
+    endingRematch();
+    box.querySelector('.ending-buttons .btn')?.focus();
 }
 
 // ─── Lobby ──────────────────────────────────────────────────────────────────
@@ -2383,7 +2423,7 @@ async function renderLobby() {
 
 function render({ force = false } = {}) {
     if (!game) return;
-    const signature = JSON.stringify([game.status, game.players, game.seats, game.invited, game.invited_count, game.invites, game.game_state, game.pending_undo, valid, moves.length,
+    const signature = JSON.stringify([game.status, game.players, game.seats, game.invited, game.invited_count, game.invites, game.rematch, game.game_state, game.pending_undo, valid, moves.length,
         ui.picks, ui.specialPicks, ui.staged, ui.specialDraft, ui.selected, ui.historyOpen, !!ui.prompt, ui.sheet, ui.leaving, recap?.turn, recapMarks()]);
     if (!force && signature === lastSignature) return;
     lastSignature = signature;

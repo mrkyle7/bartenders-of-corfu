@@ -1,5 +1,5 @@
 """BDD tests for inviting friends and choosing how many play
-(app/invites.py), through the API."""
+(app/invites.py), and for rematches (app/rematch.py), through the API."""
 
 from uuid import UUID, uuid4
 
@@ -7,12 +7,12 @@ import pytest
 from fastapi.testclient import TestClient
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from app import email_sender, presence, push
+from app import email_sender, invites as invitations, presence, push
 from app.api import app
 from app.db import db
 from tests.accounts import register
 
-scenarios("features/invites.feature")
+scenarios("features/invites.feature", "features/rematch.feature")
 
 _client = TestClient(app)
 
@@ -262,3 +262,161 @@ def kept_seats(ctx, name, count):
     assert game["invited_count"] == count
     assert game["invited"] is False
     assert "invites" not in game
+
+
+# ─── Rematches ───────────────────────────────────────────────────────────────
+
+
+def _start(ctx, *names, ai_bot_of=None):
+    """Starts a game between the players. ctx["old"] is its ID."""
+    host, *others = names
+    seats = {"seats": len(names) + bool(ai_bot_of)}
+    ctx["old"] = game = _ok(_send(ctx, host, "POST", "/v1/games", seats))["id"]
+    for name in others:
+        if name == ai_bot_of:
+            bot = _ok(
+                _send(
+                    ctx,
+                    name,
+                    "POST",
+                    "/v1/ai-bots",
+                    {"name": f"Robo {uuid4().hex[:6]}"},
+                )
+            )
+            ctx["ai_bot"] = bot["id"]
+        _ok(_send(ctx, name, "POST", f"/v1/games/{game}/join"))
+    if ai_bot_of:
+        body = {"bot_id": ctx["ai_bot"]}
+        _ok(_send(ctx, ai_bot_of, "POST", f"/v1/games/{game}/add-ai-bot", body))
+
+
+def _finish(ctx, winner):
+    old = db.get_game(UUID(ctx["old"]))
+    old.game_state.winner = UUID(ctx[winner]["id"])
+    db.update_game_state(old.id, old.game_state)
+    ctx["pushes"].clear()
+
+
+@given(parsers.parse('"{a}" and "{b}" are playing a game'))
+def playing(ctx, a, b):
+    _start(ctx, a, b)
+
+
+@given(parsers.re(r'"(?P<a>\w+)" and "(?P<b>\w+)" have finished a game'))
+def two_finished(ctx, a, b):
+    _start(ctx, a, b)
+    _finish(ctx, a)
+
+
+@given(parsers.re(r'"(?P<a>\w+)", "(?P<b>\w+)" and "(?P<c>\w+)" have finished a game'))
+def three_finished(ctx, a, b, c):
+    _start(ctx, a, b, c)
+    _finish(ctx, a)
+
+
+@given(
+    parsers.re(
+        r'"(?P<a>\w+)" and "(?P<b>\w+)" have finished a game '
+        r'with "(?P<owner>\w+)"\'s AI bot'
+    )
+)
+def finished_with_ai_bot(ctx, a, b, owner):
+    _start(ctx, a, b, ai_bot_of=owner)
+    _finish(ctx, a)
+
+
+@given(parsers.parse('"{name}" has finished a game with a bot'))
+def finished_with_bot(ctx, name):
+    ctx["old"] = _ok(_send(ctx, name, "POST", "/v1/games", {"seats": 2}))["id"]
+    path = f"/v1/games/{ctx['old']}/add-bot"
+    _ok(_send(ctx, name, "POST", path, {"strategy": "random"}))
+    _finish(ctx, name)
+
+
+@given(parsers.parse('"{name}" called a game off before it started'))
+def called_off_in_lobby(ctx, name):
+    ctx["old"] = _ok(_send(ctx, name, "POST", "/v1/games"))["id"]
+    _ok(_send(ctx, name, "POST", f"/v1/games/{ctx['old']}/cancel"))
+
+
+@given(parsers.parse('"{name}" is looking at the finished game'))
+def looking_at_finished(ctx, name):
+    presence.mark_watching(ctx["old"], ctx[name]["id"])
+
+
+@given(parsers.parse('"{name}"\'s account has been deleted'))
+def account_gone(ctx, name):
+    assert db.delete_user(UUID(ctx[name]["id"]))
+
+
+@given(parsers.parse('"{name}" has no invitations left today'))
+def none_left(ctx, name, monkeypatch):
+    monkeypatch.setattr(invitations, "MAX_A_DAY", 0)
+
+
+@when(parsers.parse('"{name}" asks for a rematch'))
+def asks(ctx, name):
+    resp = _send(ctx, name, "POST", f"/v1/games/{ctx['old']}/rematch")
+    if resp.status_code == 200:
+        ctx["before"], ctx["game"] = ctx.get("game"), resp.json()["id"]
+
+
+@when(parsers.parse('"{name}" calls the rematch off'))
+def calls_off(ctx, name):
+    _ok(_send(ctx, name, "POST", f"/v1/games/{ctx['game']}/cancel"))
+
+
+@when(parsers.parse('"{host}" starts it with "{friend}" but not "{other}"'))
+def starts_without(ctx, host, friend, other):
+    game = f"/v1/games/{ctx['game']}"
+    _ok(_send(ctx, friend, "POST", f"{game}/join"))
+    _ok(_send(ctx, host, "DELETE", f"{game}/invites/{ctx[other]['id']}"))
+    _ok(_send(ctx, host, "POST", f"{game}/start"))
+
+
+@then(
+    parsers.parse('it should be a new game for {seats:d} players, hosted by "{host}"')
+)
+def new_game_for(ctx, seats, host):
+    _ok(ctx["resp"])
+    assert ctx["game"] not in (ctx["old"], ctx["before"])
+    game = _game(ctx)
+    assert game["seats"] == seats
+    assert game["host"] == ctx[host]["id"]
+
+
+@then("it should be the same rematch")
+def same_rematch(ctx):
+    _ok(ctx["resp"])
+    assert ctx["game"] == ctx["before"]
+
+
+@then("there should be no rematch")
+def no_rematch(ctx):
+    assert db.get_rematch(UUID(ctx["old"])) is None
+
+
+@then(parsers.parse('"{name}"\'s AI bot should be seated'))
+def ai_bot_seated(ctx, name):
+    assert ctx["ai_bot"] in _game(ctx)["players"]
+
+
+@then(parsers.parse('"{name}"\'s AI bot should not be seated'))
+def ai_bot_not_seated(ctx, name):
+    assert ctx["ai_bot"] not in _game(ctx)["players"]
+
+
+@then(parsers.parse('"{name}" should have been told {count:d} things'))
+def told_things(ctx, name, count):
+    assert len(_told(ctx, name)) == count, _told(ctx, name)
+
+
+@then(parsers.parse('"{name}" should see that "{host}" wants a rematch'))
+def sees_rematch(ctx, name, host):
+    old = _ok(_send(ctx, name, "GET", f"/v1/games/{ctx['old']}"))
+    assert old["rematch"] == {
+        "id": ctx["game"],
+        "host": ctx[host]["id"],
+        "status": "NEW",
+        "joined": False,
+    }

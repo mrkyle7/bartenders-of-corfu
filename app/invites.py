@@ -40,10 +40,20 @@ _REFUSED = {
 }
 
 
-def _can_play(user: User | None) -> bool:
+def can_play(user: User | None) -> bool:
     return bool(
         user and user.status == "active" and not user.blocked_at and not user.is_bot
     )
+
+
+def check_allowance(host_id: UUID, count: int = 1) -> None:
+    """Refuses if ``count`` more invitations would be too many for one day."""
+    day_ago = datetime.now(timezone.utc) - timedelta(days=1)
+    if count and db.count_invites_sent_since(host_id, day_ago) + count > MAX_A_DAY:
+        raise GameException(
+            "You've sent a lot of invitations today. Please try again tomorrow.",
+            status_code=429,
+        )
 
 
 def friends(player_id: UUID) -> list[User]:
@@ -52,7 +62,7 @@ def friends(player_id: UUID) -> list[User]:
     if not ids:
         return []
     users = {u.id: u for u in db.get_users_by_ids(set(ids))}
-    return [users[i] for i in ids if _can_play(users.get(i))][:MAX_FRIENDS]
+    return [users[i] for i in ids if can_play(users.get(i))][:MAX_FRIENDS]
 
 
 def invite(host_id: UUID, game_id: UUID, name: str) -> tuple[User, bool]:
@@ -62,14 +72,9 @@ def invite(host_id: UUID, game_id: UUID, name: str) -> tuple[User, bool]:
     friend = db.find_player(name) if name else None
     if friend and friend.is_bot:
         raise GameException("That's a bot: seat it at the table instead")
-    if not _can_play(friend):
+    if not can_play(friend):
         raise GameException("There's no player with that name", status_code=404)
-    day_ago = datetime.now(timezone.utc) - timedelta(days=1)
-    if db.count_invites_sent_since(host_id, day_ago) >= MAX_A_DAY:
-        raise GameException(
-            "You've sent a lot of invitations today. Please try again tomorrow.",
-            status_code=429,
-        )
+    check_allowance(host_id)
     result = db.invite_to_game(game_id, host_id, friend.id)
     if result not in ("ok", "again"):
         raise GameException(*_REFUSED.get(result, ("Failed to invite them", 500)))
