@@ -33,11 +33,12 @@ Reset all data: `supabase db reset --network-id k3s-net`
 
 # Push Notifications
 
-The installed PWA uses [Web Push](https://developer.mozilla.org/en-US/docs/Web/API/Push_API) ([VAPID](https://datatracker.ietf.org/doc/html/rfc8292)) to notify players when it's their turn or a game ends — even when the app is fully closed.
+The installed PWA uses [Web Push](https://developer.mozilla.org/en-US/docs/Web/API/Push_API) ([VAPID](https://datatracker.ietf.org/doc/html/rfc8292)) to notify players when a friend invites them, a game starts, it's their turn or a game ends — even when the app is fully closed.
 
 - **Turning them on:** players press "Turn on notifications" on the home page; the browser only asks for permission then. Every page load after that re-sends the device's subscription, so a device the server forgot, one signed in to another account, or one subscribed with old VAPID keys is picked up again (`static/push.js`).
 - **Who's told:** not a player looking at the game, meaning its page (bar top) is shown and in focus. The page posts `/v1/games/{id}/looking` (`{tab, looking}`) every 15 seconds while it is, and straight away when it's hidden or loses focus (`watchGame` in `static/push.js`); the server forgets a page after 30 seconds, so a locked phone soon stops counting (`app/presence.py`, kept in each instance's memory, so with several instances an extra notification can slip through). Polling the game doesn't count. `POST /v1/games/{id}/away` still clears all of a player's pages.
 - **When:** after every game action, before the reply goes: Cloud Run slows the CPU once a reply has gone (`cpu_idle`), which could leave a notification unsent. Each push is capped by `push.py`'s timeout. It reads the game afresh, since bots move within the same request: the next human is told, not the bot. Game over and cancelled games go to every human not watching.
+- **Before a game starts:** a friend is told they're invited (or emailed, at most once a day, if none of their devices get notifications: `app/invites.py`), the host hears who joins or can't come, and everyone but whoever took the last seat, or pressed start, hears that it has started (`_notify_started`).
 - **Each game** has one notification at a time (`tag`), the latest replacing the last. Notifications wait a day for an offline device.
 
 ## How it works

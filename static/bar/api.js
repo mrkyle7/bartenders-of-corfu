@@ -49,6 +49,10 @@ export const api = {
     botStrategies: () => get('/v1/bot-strategies'),
     gameModes: () => get('/v1/game-modes'),
 
+    setSeats: (id, seats) => patch(`/v1/games/${id}/seats`, { seats }),
+    friends: () => get('/v1/friends'),
+    invite: (id, username) => post(`/v1/games/${id}/invites`, { username }),
+    closeInvite: (id, playerId) => del(`/v1/games/${id}/invites/${playerId}`),
     join: (id) => post(`/v1/games/${id}/join`),
     addBot: (id, strategy) => post(`/v1/games/${id}/add-bot`, { strategy }),
     myAiBots: () => get('/v1/ai-bots'),

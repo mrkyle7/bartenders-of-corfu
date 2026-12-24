@@ -348,6 +348,7 @@ class Db:
         )
         if response.data:
             self.forget_play(user_id)
+            self.forget_invites(user_id)
             self.forget_oauth_agents(user_id)
         return len(response.data) == 1
 
@@ -844,6 +845,8 @@ class Db:
         )
         return len(response.data) == 1
 
+    _GAME_COLUMNS = "id, host, players, status, latest_state, created_at, seats"
+
     def create_game(self, game: Game):
         """Create a game in the database"""
         (
@@ -855,6 +858,7 @@ class Db:
                     "players": [str(id) for id in game.players],
                     "status": game.status.name,
                     "latest_state": game.game_state.to_dict(),
+                    "seats": game.seats,
                 }
             )
             .execute()
@@ -870,13 +874,14 @@ class Db:
             status=Status[game_data["status"]],
             game_state=game_state,
             created=game_data["created_at"],
+            seats=game_data.get("seats"),
         )
 
     def get_game(self, game_id: UUID) -> Game | None:
         """Get a single game by ID"""
         response = (
             self.supabase.table("games")
-            .select("id", "host", "players", "status", "latest_state", "created_at")
+            .select(self._GAME_COLUMNS)
             .eq("id", str(game_id))
             .execute()
         )
@@ -899,7 +904,7 @@ class Db:
         query = (
             self.supabase.table("games")
             .select(
-                "id, host, players, status, latest_state, created_at",
+                self._GAME_COLUMNS,
                 count="exact",
             )
             .order("created_at", desc=True)
@@ -1321,7 +1326,7 @@ class Db:
         ).execute()
 
     def add_player_to_game(self, game_id: UUID, player_id: UUID) -> str:
-        """Add a player to an existing game. Returns a text code: 'ok' | 'not_found' | 'not_new' | 'duplicate' | 'full'"""
+        """Add a player to an existing game. Returns a text code: 'ok' | 'not_found' | 'not_new' | 'duplicate' | 'full' | 'held'"""
         response = self.supabase.rpc(
             "add_player_to_game", {"game_id": str(game_id), "player_id": str(player_id)}
         ).execute()
@@ -1340,6 +1345,158 @@ class Db:
             },
         ).execute()
         return response.data
+
+    # --- Invitations and the number of players (app/invites.py) ---
+
+    def set_game_seats(self, game_id: UUID, host_id: UUID, seats: int) -> str:
+        """Returns 'ok' | 'not_found' | 'not_host' | 'not_new' | 'too_few'"""
+        response = self.supabase.rpc(
+            "set_game_seats",
+            {"p_game_id": str(game_id), "p_host": str(host_id), "p_seats": seats},
+        ).execute()
+        return response.data
+
+    def invite_to_game(self, game_id: UUID, host_id: UUID, player_id: UUID) -> str:
+        """Returns 'ok' | 'again' | 'not_found' | 'not_host' | 'not_new' |
+        'in_game' | 'pending' | 'declined' | 'full'"""
+        response = self.supabase.rpc(
+            "invite_to_game",
+            {
+                "p_game_id": str(game_id),
+                "p_host": str(host_id),
+                "p_player": str(player_id),
+            },
+        ).execute()
+        return response.data
+
+    def close_invite(self, game_id: UUID, player_id: UUID, status: str) -> bool:
+        """Ends a pending invitation ('declined' or 'withdrawn'), freeing its
+        seat. False if there wasn't one."""
+        response = (
+            self.supabase.table("game_invites")
+            .update({"status": status})
+            .eq("game_id", str(game_id))
+            .eq("player_id", str(player_id))
+            .eq("status", "pending")
+            .execute()
+        )
+        return len(response.data) == 1
+
+    def get_pending_invites(self, game_ids: list[UUID]) -> dict[UUID, list[UUID]]:
+        """Who has a pending invitation to each of these games, oldest first."""
+        if not game_ids:
+            return {}
+        response = (
+            self.supabase.table("game_invites")
+            .select("game_id, player_id")
+            .in_("game_id", [str(g) for g in game_ids])
+            .eq("status", "pending")
+            .order("created_at")
+            .execute()
+        )
+        found: dict[UUID, list[UUID]] = {}
+        for row in response.data:
+            found.setdefault(UUID(row["game_id"]), []).append(UUID(row["player_id"]))
+        return found
+
+    def get_games_invited_to(self, player_id: UUID) -> list[Game]:
+        """Games waiting to start that the player has a pending invitation to,
+        the latest invitation first."""
+        response = (
+            self.supabase.table("game_invites")
+            .select("game_id")
+            .eq("player_id", str(player_id))
+            .eq("status", "pending")
+            .order("created_at", desc=True)
+            .limit(100)
+            .execute()
+        )
+        ids = [row["game_id"] for row in response.data]
+        if not ids:
+            return []
+        response = (
+            self.supabase.table("games")
+            .select(self._GAME_COLUMNS)
+            .in_("id", ids)
+            .eq("status", "NEW")
+            .execute()
+        )
+        games = [Db.game_response_to_game(g) for g in response.data]
+        return sorted(games, key=lambda g: ids.index(str(g.id)))
+
+    def count_invites_sent_since(self, host_id: UUID, since: datetime) -> int:
+        response = (
+            self.supabase.table("game_invites")
+            .select("game_id", count="exact")
+            .eq("invited_by", str(host_id))
+            .gte("created_at", since.isoformat())
+            .limit(1)
+            .execute()
+        )
+        return response.count or 0
+
+    def was_emailed_invite_since(self, player_id: UUID, since: datetime) -> bool:
+        response = (
+            self.supabase.table("game_invites")
+            .select("game_id")
+            .eq("player_id", str(player_id))
+            .gte("emailed_at", since.isoformat())
+            .limit(1)
+            .execute()
+        )
+        return bool(response.data)
+
+    def mark_invite_emailed(self, game_id: UUID, player_id: UUID) -> None:
+        (
+            self.supabase.table("game_invites")
+            .update({"emailed_at": self._now()})
+            .eq("game_id", str(game_id))
+            .eq("player_id", str(player_id))
+            .execute()
+        )
+
+    def forget_invites(self, user_id: UUID) -> None:
+        """Deletes invitations to and from a player. Never raises: their
+        account has already gone."""
+        try:
+            for column in ("player_id", "invited_by"):
+                self.supabase.table("game_invites").delete().eq(
+                    column, str(user_id)
+                ).execute()
+        except Exception as e:
+            logging.warning("Couldn't forget a player's invites: %s", type(e).__name__)
+
+    def get_played_with(self, player_id: UUID, games: int = 50) -> list[UUID]:
+        """Everyone in the player's latest games, the most recent first."""
+        response = (
+            self.supabase.table("games")
+            .select("players")
+            .contains("players", [str(player_id)])
+            .order("created_at", desc=True)
+            .limit(games)
+            .execute()
+        )
+        seen = dict.fromkeys(UUID(p) for row in response.data for p in row["players"])
+        seen.pop(player_id, None)
+        return list(seen)
+
+    def find_player(self, name: str) -> User | None:
+        """A player by name, whatever the capitals (an exact match first)."""
+        exact = self.get_user_by_username(name)
+        if exact:
+            return exact
+        # Names hold only letters, numbers, spaces, - and _ (User); _ is a
+        # wildcard here.
+        response = (
+            self.supabase.table("users")
+            .select(*self._USER_COLUMNS)
+            .ilike("username", name.replace("_", "\\_"))
+            .limit(2)
+            .execute()
+        )
+        if len(response.data) == 1:
+            return self._row_to_user(response.data[0])
+        return None
 
     # --- Bot policy persistence ---
 

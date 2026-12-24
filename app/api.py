@@ -20,7 +20,7 @@ from app import password_reset
 from app import email_verification
 from app import google_sign_in
 from app import activity
-from app import breaks, family, usage
+from app import breaks, family, invites, usage
 from app import ai_bots
 from app import discovery
 from app.mcp_auth import Denied, McpAuth, oauth_enabled
@@ -434,12 +434,17 @@ async def list_games(
         u.id: (u.username or "Unknown") for u in userManager.get_users_by_ids(all_ids)
     }
 
+    invited = db.get_pending_invites([g.id for g in games if g.status == Status.NEW])
+
     def enrich(game) -> dict:
         d = game.to_dict()
         d["host_username"] = user_lookup.get(game.host, "Unknown")
         d["player_usernames"] = [
             user_lookup.get(pid, "Unknown") for pid in game.players
         ]
+        # How many seats are kept for invited friends. This list is public,
+        # so not who they are.
+        d["invited_count"] = len(invited.get(game.id, []))
         return d
 
     logger.info("Listing %d games (page %d, total %d)", len(games), page, total)
@@ -472,6 +477,18 @@ async def get_game(game_id: str, request: Request):
         logger.info(f"{token_user.username} get game info for ID {game_id}")
         result = game.to_dict()
         result["pending_undo"] = gameManager.get_pending_undo(game.id)
+        if game.status == Status.NEW:
+            waiting = db.get_pending_invites([game.id]).get(game.id, [])
+            result["invited_count"] = len(waiting)
+            result["invited"] = token_user.id in waiting
+            if token_user.id in game.players:
+                names = {
+                    u.id: u.username for u in userManager.get_users_by_ids(waiting)
+                }
+                result["invites"] = [
+                    {"id": str(i), "username": names.get(i) or "A player"}
+                    for i in waiting
+                ]
         return JSONResponse(content=result)
     except Exception:
         logger.exception("Failed to validate user on get game")
@@ -510,15 +527,23 @@ async def game_page_hidden(game_id: str, request: Request):
     return JSONResponse(content={"ok": True})
 
 
+class NewGameRequest(BaseModel):
+    # How many players: the game starts by itself once they're all seated.
+    # Left out, up to four can join and the host starts it.
+    seats: Optional[int] = None
+
+
 @app.post("/v1/games")
-async def new_game(request: Request):
+async def new_game(request: Request, body: Optional[NewGameRequest] = None):
     token_user, err = _require_auth(request)
     if err:
         return err
     try:
-        game_id = gameManager.new_game(token_user.id)
+        game_id = gameManager.new_game(token_user.id, body.seats if body else None)
         logger.info(f"{token_user.username} created new game with ID {game_id}")
         return JSONResponse(content={"id": str(game_id)})
+    except GameException as e:
+        return JSONResponse(status_code=e.status_code, content={"error": str(e)})
     except Exception:
         logger.exception("Error creating game")
         return JSONResponse(status_code=500, content={"error": "Failed to create game"})
@@ -532,6 +557,7 @@ async def join_game(game_id: str, request: Request):
     try:
         gameManager.add_player(token_user.id, UUID(game_id))
         logger.info(f"{token_user.username} joined game with ID {game_id}")
+        _notify_joined(UUID(game_id), token_user.id)
         return JSONResponse(content={"message": "Joined game successfully"})
     except GameException as e:
         return JSONResponse(status_code=e.status_code, content={"error": str(e)})
@@ -540,6 +566,137 @@ async def join_game(game_id: str, request: Request):
     except Exception:
         logger.exception("Error joining game")
         return JSONResponse(status_code=500, content={"error": "Failed to join game"})
+
+
+# ─── Inviting friends, and how many play (app/invites.py) ────────────────────
+
+
+class SeatsRequest(BaseModel):
+    seats: int
+
+
+@app.patch("/v1/games/{game_id}/seats")
+async def set_seats(game_id: str, body: SeatsRequest, request: Request):
+    """The host chooses how many players the game is for, before it starts."""
+    token_user, err = _require_auth(request)
+    if err:
+        return err
+    try:
+        gameManager.set_seats(token_user.id, UUID(game_id), body.seats)
+        return JSONResponse(content={"seats": body.seats})
+    except GameException as e:
+        return JSONResponse(status_code=e.status_code, content={"error": str(e)})
+    except ValueError:
+        return JSONResponse(status_code=404, content={"error": "Game not found"})
+    except Exception:
+        logger.exception("Error setting the players for game %s", game_id)
+        return JSONResponse(
+            status_code=500, content={"error": "Failed to set the number of players"}
+        )
+
+
+@app.get("/v1/friends")
+async def list_friends(request: Request):
+    """The people you've played with, the most recent first, to invite."""
+    token_user, err = _require_auth(request)
+    if err:
+        return err
+    return JSONResponse(
+        content={
+            "friends": [
+                {"id": str(u.id), "username": u.username}
+                for u in invites.friends(token_user.id)
+            ]
+        }
+    )
+
+
+@app.get("/v1/invites")
+async def list_invites(request: Request):
+    """Your invitations to games that haven't started."""
+    token_user, err = _require_auth(request)
+    if err:
+        return err
+    games = db.get_games_invited_to(token_user.id)
+    people = {pid for g in games for pid in g.players} | {g.host for g in games}
+    names = (
+        {u.id: u.username or "Unknown" for u in userManager.get_users_by_ids(people)}
+        if people
+        else {}
+    )
+    return JSONResponse(
+        content={
+            "invites": [
+                {
+                    "game_id": str(g.id),
+                    "host_username": names.get(g.host, "Unknown"),
+                    "player_usernames": [names.get(p, "Unknown") for p in g.players],
+                    "seats": g.seats,
+                }
+                for g in games
+            ]
+        }
+    )
+
+
+class InviteRequest(BaseModel):
+    username: str
+
+
+@app.post("/v1/games/{game_id}/invites")
+async def invite_friend(game_id: str, body: InviteRequest, request: Request):
+    """The host invites a player, by name, keeping a seat for them.
+
+    ``notified`` says how they were told: ``push``, ``email``, ``already``
+    (told about this game before) or ``none``, when they only have the home
+    page's list to go by and the host should tell them.
+    """
+    token_user, err = _require_auth(request)
+    if err:
+        return err
+    try:
+        gid = UUID(game_id)
+        friend, tell = invites.invite(token_user.id, gid, body.username)
+    except GameException as e:
+        return JSONResponse(status_code=e.status_code, content={"error": str(e)})
+    except ValueError:
+        return JSONResponse(status_code=404, content={"error": "Game not found"})
+    except Exception:
+        logger.exception("Error inviting to game %s", game_id)
+        return JSONResponse(status_code=500, content={"error": "Failed to invite them"})
+    logger.info("%s invited %s to game %s", token_user.username, friend.id, game_id)
+    return JSONResponse(
+        status_code=201,
+        content={
+            "player": {"id": str(friend.id), "username": friend.username},
+            "notified": _notify_invited(friend, gid, token_user.id)
+            if tell
+            else "already",
+        },
+    )
+
+
+@app.delete("/v1/games/{game_id}/invites/{player_id}")
+async def close_invite(game_id: str, player_id: str, request: Request):
+    """Say no to your own invitation or, as the host, take one back."""
+    token_user, err = _require_auth(request)
+    if err:
+        return err
+    try:
+        pid = UUID(player_id)
+        game = invites.close(token_user.id, UUID(game_id), pid)
+    except GameException as e:
+        return JSONResponse(status_code=e.status_code, content={"error": str(e)})
+    except ValueError:
+        return JSONResponse(status_code=404, content={"error": "Game not found"})
+    except Exception:
+        logger.exception("Error closing an invitation to game %s", game_id)
+        return JSONResponse(
+            status_code=500, content={"error": "Failed to change the invitation"}
+        )
+    if pid == token_user.id:
+        _notify_declined(game, pid)
+    return JSONResponse(content={"ok": True})
 
 
 class AddBotRequest(BaseModel):
@@ -1795,8 +1952,10 @@ def _game_action_precheck(
     return token_user, game, None
 
 
-def _send_to_user(user_id, title: str, body: str, game_id) -> None:
-    """Send one notification to every device the user turned them on for."""
+def _send_to_user(user_id, title: str, body: str, game_id) -> bool:
+    """Send one notification to every device the user turned them on for.
+    False if they have none left that get them."""
+    sent = False
     for sub in db.get_push_subscriptions(user_id):
         ok = push.send_push(
             subscription_info={
@@ -1808,8 +1967,102 @@ def _send_to_user(user_id, title: str, body: str, game_id) -> None:
             url=f"/bar?id={game_id}",
             tag=f"game-{game_id}",
         )
-        if not ok:
+        if ok:
+            sent = True
+        else:
             db.delete_push_subscription(sub["endpoint"])
+    return sent
+
+
+# Like _notify_after_action, these run before the reply goes and never raise:
+# what the player did has already happened.
+
+
+def _name(user_id) -> str:
+    user = userManager.get_user(user_id)
+    return (user.username if user else None) or "Someone"
+
+
+def _notify_invited(friend, game_id: UUID, host_id: UUID) -> str:
+    """Tells a friend they're invited. Returns how: push, email or none."""
+    try:
+        host = _name(host_id)
+        if _send_to_user(
+            friend.id,
+            "Bartenders of Corfu",
+            f"{host} has invited you to a game!",
+            game_id,
+        ):
+            return "push"
+        if invites.send_email(friend, host, game_id):
+            return "email"
+    except Exception:
+        logger.exception("Failed to tell a player they're invited to %s", game_id)
+    return "none"
+
+
+def _notify_joined(game_id: UUID, player_id: UUID) -> None:
+    """Tells the host someone sat down. If that started the game,
+    _notify_started has told everyone instead."""
+    try:
+        game = db.get_game(game_id)
+        if (
+            game is None
+            or game.status != Status.NEW
+            or presence.is_watching(game.id, game.host)
+        ):
+            return
+        _send_to_user(
+            game.host,
+            "Bartenders of Corfu",
+            f"{_name(player_id)} joined your game: "
+            f"{len(game.players)} of {game.seats or 4} seated.",
+            game.id,
+        )
+    except Exception:
+        logger.exception("Failed to tell the host of %s who joined", game_id)
+
+
+def _notify_declined(game, player_id: UUID) -> None:
+    try:
+        if not presence.is_watching(game.id, game.host):
+            _send_to_user(
+                game.host,
+                "Bartenders of Corfu",
+                f"{_name(player_id)} can't make your game.",
+                game.id,
+            )
+    except Exception:
+        logger.exception("Failed to tell the host of %s who can't come", game.id)
+
+
+def _notify_started(game_id: UUID, by: UUID) -> None:
+    """Tells everyone but whoever started it, by pressing start or taking the
+    last seat, that the game is on, and whether it's their turn. Bots going
+    first have already moved."""
+    try:
+        game = db.get_game(game_id)
+        if game is None:
+            return
+        host_name = _name(game.host)
+        turn = game.game_state.player_turn if game.game_state else None
+        for player in userManager.get_users_by_ids(game.players):
+            if (
+                player.is_bot
+                or player.id == by
+                or presence.is_watching(game.id, player.id)
+            ):
+                continue
+            whose = "Your" if player.id == game.host else f"{host_name}'s"
+            body = f"{whose} game has started!"
+            if player.id == turn:
+                body += " It's your turn."
+            _send_to_user(player.id, "Bartenders of Corfu", body, game.id)
+    except Exception:
+        logger.exception("Failed to say that game %s started", game_id)
+
+
+gameManager.on_started = _notify_started
 
 
 def _notify_after_action(game_id, old_turn, cancelled_game=None) -> None:

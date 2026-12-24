@@ -30,6 +30,7 @@ class Game:
         status: Status,
         game_state: GameState,
         created: datetime,
+        seats: int | None = None,
     ):
         self.id: UUID = id
         self.host: UUID = host
@@ -37,9 +38,12 @@ class Game:
         self.status: Status = status
         self.game_state: GameState = game_state
         self.created: datetime = created
+        # How many players the host chose; the game starts by itself once
+        # they're all seated. None: up to four, and the host starts it.
+        self.seats: int | None = seats
 
     @classmethod
-    def new_game(cls, host: UUID) -> "Game":
+    def new_game(cls, host: UUID, seats: int | None = None) -> "Game":
         players = set()
         players.add(host)
         return cls(
@@ -49,6 +53,7 @@ class Game:
             status=Status.NEW,
             game_state=GameState.new_game(host),
             created=datetime.now(),
+            seats=seats,
         )
 
     def remove_player(self, userId: UUID):
@@ -61,5 +66,6 @@ class Game:
             "host": str(self.host),
             "status": self.status.name,
             "players": [str(player) for player in self.players],
+            "seats": self.seats,
             "game_state": self.game_state.to_dict(),
         }

@@ -177,6 +177,25 @@ main button[disabled] { opacity: 0.6; cursor: progress; }
 .start-btn:hover:not([disabled]), .game-action button.go:hover:not([disabled]) { background: #ff9d3d; }
 .start-btn { min-height: 54px; padding: 10px 30px; font-size: 18px; }
 
+/* How many players a new game is for */
+.seat-picker { display: flex; justify-content: center; gap: 8px; margin: 0; padding: 0; border: 0; }
+.seat-picker legend { margin: 0 auto 8px; padding: 0; font: 700 15px var(--display); }
+.seat-picker label { position: relative; cursor: pointer; }
+.seat-picker input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.seat-picker span {
+    display: grid;
+    place-items: center;
+    min-width: 56px;
+    min-height: 44px;
+    border: 2px solid var(--line);
+    border-radius: 6px;
+    font: 800 18px var(--display);
+}
+.seat-picker input:checked + span { background: var(--whitewash); color: var(--aegean-ink); border-color: var(--whitewash); }
+.seat-picker input:focus-visible + span { outline: 3px solid var(--kumquat); outline-offset: 2px; }
+.seat-note { color: var(--whitewash-dim); font-size: 14px; }
+#invitesSection li { border: 2px solid var(--kumquat); background: rgba(240, 138, 36, 0.14); }
+
 /* Turning notifications on and off: quieter than the start button */
 .notify-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .notify-row button {
