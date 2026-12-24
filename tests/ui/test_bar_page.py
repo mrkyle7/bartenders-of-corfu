@@ -6,6 +6,7 @@ and table views.
 
 import re
 
+import pytest
 from playwright.sync_api import expect
 
 from tests.ui.conftest import _api_get, _api_post
@@ -325,6 +326,30 @@ def test_bar_recap_says_what_happened_since_your_turn(
     page.wait_for_timeout(1000)
     assert sheet.is_hidden()
     assert page.locator('[data-k="open-recap"]').is_visible()
+
+
+@pytest.mark.parametrize(("username", "reminded"), [("Dan", True), ("Daniel", False)])
+def test_bar_recap_reminds_dan_there_is_more_than_cocktails(
+    page, base_url, new_user, new_game, other_user_and_jwt, username, reminded
+):
+    """Dan's turn summary tells him he may make other things than cocktails.
+    Nobody else's does, however close their name."""
+
+    def signed_in_as(route):
+        response = route.fetch()
+        route.fulfill(response=response, json={**response.json(), "username": username})
+
+    page.route("**/userDetails", signed_in_as)
+    game = _started_game(base_url, new_user, new_game, other_user_and_jwt)
+    if game["game_state"]["player_turn"] == new_user["user"]["id"]:
+        _take_blind(base_url, new_game, new_user, "cup")
+    _take_blind(base_url, new_game, other_user_and_jwt, "drink")
+
+    page.goto(f"{base_url}/bar?id={new_game}")
+    recap = page.locator("#sheet .recap")
+    recap.wait_for(state="visible", timeout=10000)
+    reminder = "Note: you are allowed to make other things than cocktails!"
+    assert (reminder in recap.inner_text()) is reminded
 
 
 def test_bar_picking_up_keeps_the_page_still_and_your_hand_in_view(

@@ -1454,6 +1454,7 @@ body.live-narrow .table .across { grid-template-columns: 1fr; }
    own changes in a strip under its name. */
 .recap { display: grid; gap: 14px; }
 .recap-lead { margin: 0; color: var(--whitewash-dim); font-size: 15px; }
+.recap-note { margin: 0; padding: 10px 12px; border: 2px dashed var(--kumquat); border-radius: 8px; font: 800 17px/1.3 var(--display); color: var(--kumquat); }
 .recap-turn { border-left: 5px solid var(--seat, var(--line)); padding: 4px 0 4px 12px; }
 .recap-who { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font: 800 17px/1.2 var(--display); }
 .recap-who .pawn { width: 10px; height: 14px; margin-top: 5px; }
