@@ -347,6 +347,7 @@ class Db:
             .execute()
         )
         if response.data:
+            self.forget_play(user_id)
             self.forget_oauth_agents(user_id)
         return len(response.data) == 1
 
@@ -765,6 +766,62 @@ class Db:
             )
             .execute()
         )
+
+    # --- Usage (app/usage.py) ---
+
+    def record_play(
+        self,
+        user_id: UUID,
+        game: str,
+        started: datetime,
+        ended: datetime,
+        seconds: int,
+    ) -> None:
+        """Adds a stretch of play to the player's sitting on a game."""
+        self.supabase.rpc(
+            "record_play",
+            {
+                "p_user_id": str(user_id),
+                "p_game": game,
+                "p_started_at": started.isoformat(),
+                "p_ended_at": ended.isoformat(),
+                "p_seconds": seconds,
+            },
+        ).execute()
+
+    def forget_play(self, user_id: UUID) -> None:
+        """Deletes what a player played. Never raises: their account has
+        already gone, and with it the name this would be shown under."""
+        try:
+            self.supabase.table("play_sessions").delete().eq(
+                "user_id", str(user_id)
+            ).execute()
+        except Exception as e:
+            logging.warning("Couldn't forget a player's play: %s", type(e).__name__)
+
+    def get_play_sessions(self, since: datetime, limit: int) -> list[dict]:
+        """Sittings that ended after ``since``, newest first, with each
+        player's name and whether it's a child account. At most ``limit``."""
+        stamp = since.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+        page = 1000  # the most Supabase gives at once
+        rows: list[dict] = []
+        while len(rows) < limit:
+            got = (
+                self.supabase.table("play_sessions")
+                .select(
+                    "user_id,game,started_at,ended_at,seconds,"
+                    "users(username,managed_by)"
+                )
+                .gte("ended_at", stamp)
+                .order("ended_at", desc=True)
+                .order("id", desc=True)
+                .range(len(rows), min(len(rows) + page, limit) - 1)
+                .execute()
+            ).data
+            rows += got
+            if len(got) < page:
+                break
+        return rows
 
     def get_public_key(self, kid: str) -> bytes | None:
         response = (
