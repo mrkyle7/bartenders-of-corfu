@@ -195,6 +195,18 @@ export const FREE_ACTIONS = {
 // The rule book shown on the table. Keep in step with "Game Rules.md".
 export const RULES_INTRO = 'You are a busy bartender in a bustling bar in Corfu. Make drinks and cocktails to sell to the thirsty punters quicker than your rivals to win! Bartending is thirsty work, so you\u2019ll sample your own drinks along the way. Just don\u2019t get too drunk, or you\u2019ll end up on a fast trip to the nearest hospital.';
 
+// What's in the bag for each number of players: create_initial_bag in
+// app/GameState.py (tests/test_rules_page.py checks they agree).
+export const BAG_COUNTS = {
+    caption: 'Tokens in the bag',
+    head: ['Players', 'Each spirit', 'Each mixer', 'All 5 spirits', 'All 4 mixers'],
+    rows: [
+        [2, 5, 5, 25, 20],
+        [3, 6, 6, 30, 24],
+        [4, 7, 7, 35, 28],
+    ],
+};
+
 export const RULES = [
     {
         title: 'How the night goes',
@@ -208,11 +220,12 @@ export const RULES = [
     {
         title: 'Behind the bar',
         items: [
-            'The bag holds every ingredient: spirits, mixers, and two each of the purple specials (bitters, cointreau, lemon, sugar, vermouth).',
+            'The bag holds every ingredient. How many of each spirit and mixer depends on the number of players (see the table). There are always two each of the purple specials: bitters, cointreau, lemon, sugar and vermouth.',
             'The open display shows five spirits and mixers for anyone to take. A special that comes out while refilling it goes to the specials tray, also for anyone.',
             'Two rows of cards: three orders the punters are calling for, and five ability cards that help you. The five karaoke songs are shuffled in with the ability cards, so they turn up there too.',
             'Your mat: two glasses, a bladder of 8 spaces, the Drunk Level track and 4 toilet tokens.',
         ],
+        bag: true,
     },
     {
         title: 'Your turn',

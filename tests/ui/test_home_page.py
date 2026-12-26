@@ -184,3 +184,16 @@ def test_link_back_fits_on_a_phone(page, base_url):
     header = page.locator("header.user-header").bounding_box()
     assert back["y"] + back["height"] <= header["y"] + 1
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_rules_open_from_the_home_page(page, base_url):
+    """Anyone can read the rules, with the bag's contents per player count,
+    and they fit on a phone."""
+    page.set_viewport_size({"width": 320, "height": 640})
+    page.goto(base_url)
+    page.get_by_role("link", name="Read the rules").click()
+    page.wait_for_url("**/rules")
+    table = page.locator(".rulebook table")
+    table.wait_for(state="visible", timeout=10000)
+    assert table.locator("tbody tr").count() == 3
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

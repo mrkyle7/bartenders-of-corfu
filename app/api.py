@@ -310,6 +310,12 @@ async def bar_page():
     )
 
 
+@app.get("/rules")
+async def rules_page():
+    """The rules, for anyone: the home page links here."""
+    return FileResponse("static/rules.html")
+
+
 @app.get("/admin")
 async def admin_page():
     admin_path = os.path.join("static", "admin.html")

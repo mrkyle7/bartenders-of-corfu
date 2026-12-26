@@ -1,0 +1,23 @@
+/* The rule book: a small printed booklet, in the bar top's Rules
+   panel and on the /rules page. Uses the page's own colour and font tokens. */
+.rulebook {
+    padding: 20px 22px;
+    border-radius: 4px;
+    background: #f7f9fa;
+    color: #1b2f3f;
+    box-shadow: inset 0 0 0 6px #f7f9fa, inset 0 0 0 7.5px #9a4f0c, 0 12px 22px rgba(0, 0, 0, 0.45);
+}
+.rulebook-pages { display: grid; gap: 14px; }
+.rulebook-intro { margin: 0 0 14px; font: italic 500 15px/1.5 var(--display); max-width: 70ch; }
+.rule-title { font: 800 16px/1.2 var(--display); color: var(--aegean); margin: 0 0 4px; }
+.rule-lead { margin: 0 0 6px; font: italic 500 14px/1.45 var(--display); color: #6b4a2a; max-width: 70ch; }
+.rule-part ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 1.45; max-width: 70ch; }
+.rule-table { margin: 10px 0 0; border-collapse: collapse; font-size: 14px; line-height: 1.3; }
+.rule-table caption { padding-bottom: 6px; font-weight: 700; text-align: left; }
+.rule-table th, .rule-table td { padding: 5px 10px; border: 1px solid #9fb3c2; text-align: center; }
+.rule-table thead th { background: #dfe8ee; }
+
+@media (max-width: 600px) {
+    .rulebook { padding: 14px; }
+    .rule-table th, .rule-table td { padding: 5px 6px; }
+}
