@@ -177,6 +177,8 @@ main button[disabled] { opacity: 0.6; cursor: progress; }
 .start-btn:hover:not([disabled]), .game-action button.go:hover:not([disabled]) { background: #ff9d3d; }
 .start-btn { min-height: 54px; padding: 10px 30px; font-size: 18px; }
 
+.rules-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+
 /* How many players a new game is for */
 .seat-picker { display: flex; justify-content: center; gap: 8px; margin: 0; padding: 0; border: 0; }
 .seat-picker legend { margin: 0 auto 8px; padding: 0; font: 700 15px var(--display); }

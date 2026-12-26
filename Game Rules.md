@@ -11,11 +11,17 @@ You are a busy bartender in a bustling bar in Corfu. Make drinks and cocktails t
 
 ## Behind the bar
 
-**The bag** holds every ingredient token. Each spirit and each mixer has **players + 3** tokens (5 each with two players, 7 each with four):
+**The bag** holds every ingredient token. Each spirit and each mixer has **players + 3** tokens:
 
 - Spirits: whisky, rum, vodka, gin, tequila
 - Mixers: cola, soda water, tonic water, cranberry
 - Specials (purple): **2 each** of bitters, cointreau, lemon, sugar and vermouth, whatever the number of players
+
+| Players | Each spirit | Each mixer | All 5 spirits | All 4 mixers |
+|---|---|---|---|---|
+| 2 | 5 | 5 | 25 | 20 |
+| 3 | 6 | 6 | 30 | 24 |
+| 4 | 7 | 7 | 35 | 28 |
 
 **The open display** shows 5 spirits and mixers drawn from the bag, for anyone to take. **The specials tray** holds specials that came out while refilling the display, also for anyone to take.
 
