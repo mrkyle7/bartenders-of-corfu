@@ -122,6 +122,21 @@ class NoCacheStaticMiddleware(BaseHTTPMiddleware):
         return response
 
 
+# Another game's page could show the admin page inside its own, invisibly, and
+# trick an unlocked admin into pressing its buttons: those requests come from
+# this site, so _admin_locked's origin check can't tell. The page is a static
+# file too, so this covers /static/ as well as /admin.
+class NoFramingMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        path = request.url.path
+        if path.rstrip("/") == "/admin" or path.startswith("/static/"):
+            response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+            response.headers["X-Frame-Options"] = "DENY"
+        return response
+
+
+app.add_middleware(NoFramingMiddleware)
 app.add_middleware(HSTSMiddleware)
 app.add_middleware(NoCacheStaticMiddleware)
 app.add_middleware(CanonicalLogMiddleware)
@@ -1896,6 +1911,7 @@ def _admin_user(request: Request):
 
 class AdminUnlockRequest(BaseModel):
     page: str = "admin"  # which page the link opens: admin_unlock.PAGES
+    trust: bool = False  # the link keeps its browser unlocked for longer
 
 
 @app.post("/v1/admin/unlock")
@@ -1906,7 +1922,10 @@ async def admin_send_unlock(request: Request, body: AdminUnlockRequest | None = 
         return err
     try:
         await asyncio.to_thread(
-            admin_unlock.send_link, user, body.page if body else "admin"
+            admin_unlock.send_link,
+            user,
+            body.page if body else "admin",
+            body.trust if body else False,
         )
     except UserValidationError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
@@ -1915,6 +1934,7 @@ async def admin_send_unlock(request: Request, body: AdminUnlockRequest | None = 
 
 class AdminUnlock(BaseModel):
     token: str
+    trust: bool = False  # from the link: see admin_unlock
 
 
 @app.post("/v1/admin/unlock/confirm")
@@ -1924,7 +1944,9 @@ async def admin_confirm_unlock(body: AdminUnlock, request: Request):
     if err:
         return err
     try:
-        value = await asyncio.to_thread(admin_unlock.unlock, user, body.token)
+        value = await asyncio.to_thread(
+            admin_unlock.unlock, user, body.token, body.trust
+        )
     except UserValidationError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
     response = JSONResponse(content={"ok": True})
@@ -1936,7 +1958,27 @@ async def admin_confirm_unlock(body: AdminUnlock, request: Request):
         secure=True,
         samesite="Strict",
         path="/",
-        max_age=int(admin_unlock.SESSION_LIFETIME.total_seconds()),
+        max_age=int(admin_unlock.lifetime(body.trust).total_seconds()),
+    )
+    return response
+
+
+@app.post("/v1/admin/lock")
+async def admin_lock(request: Request):
+    """Locks every browser the admin has unlocked, this one and trusted ones
+    included, on both admin pages."""
+    user, err = _admin_user(request)
+    err = err or _admin_locked(user, request)
+    if err:
+        return err
+    await asyncio.to_thread(admin_unlock.forget_all, user)
+    response = JSONResponse(content={"ok": True})
+    response.delete_cookie(
+        key=admin_unlock.COOKIE_NAME,
+        httponly=True,
+        secure=True,
+        samesite="Strict",
+        path="/",
     )
     return response
 

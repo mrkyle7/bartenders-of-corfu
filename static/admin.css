@@ -8,6 +8,23 @@
     overflow-x: auto;
 }
 
+.trust {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 16px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.trust input {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    flex: none;
+}
+
 #userTable {
     width: 100%;
     border-collapse: collapse;
