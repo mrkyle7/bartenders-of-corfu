@@ -59,6 +59,16 @@ def test_the_home_page_links_to_the_pdf():
     assert (ROOT / href).read_bytes().startswith(b"%PDF-")
 
 
+def test_every_font_is_embedded():
+    """A font the PDF only names is swapped for whatever the phone or printer has."""
+    data = pdf.OUT.read_bytes()
+    fonts = re.findall(rb"/BaseFont\s*/([^\s/]+)", data)
+    assert len(set(fonts)) == len(pdf.FONTS)
+    # "ABCDEF+Name" is a font with the letters it needs stored in the file
+    assert all(re.match(rb"[A-Z]{6}\+", f) for f in fonts), fonts
+    assert data.count(b"/FontFile2") == len(pdf.FONTS)
+
+
 def test_a_changed_design_must_be_rendered_again(tmp_path):
     """The committed PDF is what the script draws now."""
     out = tmp_path / "out.pdf"
