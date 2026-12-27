@@ -588,6 +588,15 @@ class TestAdminPowersNeedUnlocking(UserManagementTestCase):
         )
         self.assertEqual(own.status_code, 200)
 
+    def test_another_games_page_cannot_show_the_admin_page_inside_its_own(self):
+        for path in ("/admin", "/static/admin.html"):
+            resp = self.client.get(path)
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(
+                resp.headers["content-security-policy"], "frame-ancestors 'none'"
+            )
+            self.assertEqual(resp.headers["x-frame-options"], "DENY")
+
     def test_an_unlock_works_once_and_only_for_its_admin(self):
         first, second = self._admin(), self._admin()
         self._unlock_admin(first)

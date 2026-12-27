@@ -122,6 +122,21 @@ class NoCacheStaticMiddleware(BaseHTTPMiddleware):
         return response
 
 
+# Another game's page could show the admin page inside its own, invisibly, and
+# trick an unlocked admin into pressing its buttons: those requests come from
+# this site, so _admin_locked's origin check can't tell. The page is a static
+# file too, so this covers /static/ as well as /admin.
+class NoFramingMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        path = request.url.path
+        if path.rstrip("/") == "/admin" or path.startswith("/static/"):
+            response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+            response.headers["X-Frame-Options"] = "DENY"
+        return response
+
+
+app.add_middleware(NoFramingMiddleware)
 app.add_middleware(HSTSMiddleware)
 app.add_middleware(NoCacheStaticMiddleware)
 app.add_middleware(CanonicalLogMiddleware)
