@@ -12,7 +12,7 @@ import jwt
 from fastapi.testclient import TestClient
 from uuid import UUID
 
-from app import admin_unlock
+from app import admin_unlock, email_verification
 from app.api import app, jwt_handler
 from tests.accounts import register
 from app.db import db
@@ -40,17 +40,19 @@ class UserManagementTestCase(unittest.TestCase):
     def _auth(self, token: str) -> dict:
         return {"userjwt": token, **getattr(self, "admin_cookie", {})}
 
-    def _unlock_admin(self, token: str) -> None:
+    def _unlock_admin(self, token: str, trust: bool = False) -> None:
         """Asks for an admin link and uses it, as the admin page does."""
         with patch("app.email_sender.send_email", return_value=True) as send:
-            resp = self.client.post("/v1/admin/unlock", cookies=self._auth(token))
+            resp = self.client.post(
+                "/v1/admin/unlock", json={"trust": trust}, cookies=self._auth(token)
+            )
         self.assertEqual(resp.status_code, 202, resp.text)
-        self.admin_link = re.search(r"#unlock=([\w\-]+)", send.call_args.args[4]).group(
-            1
-        )
+        link = re.search(r"#unlock=([\w\-]+)(&trust=1)?\s", send.call_args.args[4])
+        self.admin_link = link.group(1)
+        self.assertEqual(bool(link.group(2)), trust)
         resp = self.client.post(
             "/v1/admin/unlock/confirm",
-            json={"token": self.admin_link},
+            json={"token": self.admin_link, "trust": bool(link.group(2))},
             cookies=self._auth(token),
         )
         self.assertEqual(resp.status_code, 200, resp.text)
@@ -605,6 +607,75 @@ class TestAdminPowersNeedUnlocking(UserManagementTestCase):
         link = re.search(r"#unlock=([\w\-]+)", send.call_args.args[4]).group(1)
         self.admin_cookie = {admin_unlock.COOKIE_NAME: link}
         self._assert_locked(token)
+
+    def _move_expiry(self, by: timedelta) -> None:
+        """As if the unlock had been made ``by`` ago."""
+        row = db.get_email_verification(
+            email_verification._hash(self.admin_cookie[admin_unlock.COOKIE_NAME])
+        )
+        expires = datetime.fromisoformat(row["expires_at"]) - by
+        db.supabase.table("email_verifications").update(
+            {"expires_at": expires.isoformat()}
+        ).eq("id", row["id"]).execute()
+
+    def _users_status(self, token) -> int:
+        return self.client.get("/v1/admin/users", cookies=self._auth(token)).status_code
+
+    def test_a_trusted_device_stays_unlocked_for_90_days(self):
+        token = self._admin()
+        self._unlock_admin(token, trust=True)
+        self.assertIn("max-age=7776000", self.admin_set_cookie.lower())
+        self.assertNotIn("domain=", self.admin_set_cookie.lower())
+        self._move_expiry(timedelta(days=89))
+        self.assertEqual(self._users_status(token), 200)
+        self._move_expiry(timedelta(days=1))
+        self._assert_locked(token)
+
+    def test_any_other_device_is_locked_after_12_hours(self):
+        token = self._admin()
+        self._unlock_admin(token)
+        self.assertIn("max-age=43200", self.admin_set_cookie.lower())
+        self._move_expiry(timedelta(hours=12))
+        self._assert_locked(token)
+
+    def test_a_trusted_device_still_needs_the_admins_login(self):
+        self._unlock_admin(self._admin(), trust=True)
+        signed_out = TestClient(app, cookies=self.admin_cookie)
+        self.assertEqual(signed_out.get("/v1/admin/users").status_code, 401)
+        self._assert_locked(self._admin())  # another admin's login
+
+    def test_forgetting_devices_locks_every_one(self):
+        token = self._admin()
+        self._unlock_admin(token, trust=True)
+        lost = self.admin_cookie
+        self._unlock_admin(token)
+        resp = self.client.post("/v1/admin/lock", cookies=self._auth(token))
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertIn("max-age=0", resp.headers["set-cookie"].lower())
+        self._assert_locked(token)
+        self.admin_cookie = lost
+        self._assert_locked(token)
+
+    def test_forgetting_devices_needs_an_unlocked_browser(self):
+        token = self._admin()
+        self._unlock_admin(token, trust=True)
+        for cookies, headers in (
+            ({"userjwt": token}, {}),
+            (self._auth(token), {"Origin": "https://snap.cheetahmoongames.com"}),
+        ):
+            resp = self.client.post("/v1/admin/lock", cookies=cookies, headers=headers)
+            self.assertEqual(resp.status_code, 403)
+        self.assertEqual(self._users_status(token), 200)
+
+    def test_taking_the_account_back_ends_trusted_devices(self):
+        token = self._admin()
+        self._unlock_admin(token, trust=True)
+        user_id = self.client.get("/userDetails", cookies=self._auth(token)).json()[
+            "id"
+        ]
+        db.cut_off_access(UUID(user_id))  # what a password reset does
+        fresh = jwt_handler.sign(db.get_user_by_id(UUID(user_id)))
+        self._assert_locked(fresh)
 
     def test_only_admins_can_ask(self):
         name = _unique("notadmin")

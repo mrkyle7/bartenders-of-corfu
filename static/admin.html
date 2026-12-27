@@ -23,7 +23,8 @@
         <p id="adminError" role="alert" aria-live="polite" class="hidden error-msg"></p>
         <section id="adminLocked" class="hidden" aria-labelledby="adminLockedTitle">
             <h2 id="adminLockedTitle">Confirm it's you</h2>
-            <p id="adminLockedText" role="status" aria-live="polite">Your sign-in is shared with every Cheetah Moon game, so admin powers need one more step. We'll email you a link that unlocks this page for 12 hours.</p>
+            <p id="adminLockedText" role="status" aria-live="polite">Your sign-in is shared with every Cheetah Moon game, so admin powers need one more step. We'll email you a link that unlocks this page for 12 hours, or 90 days on a device you trust.</p>
+            <p><label class="trust"><input id="adminTrust" type="checkbox"> Trust this device for 90 days (only tick this on your own device)</label></p>
             <button id="adminUnlockBtn" type="button">Email me a link</button>
         </section>
         <div id="userTableContainer">
@@ -40,6 +41,11 @@
                 <tbody id="userTableBody"></tbody>
             </table>
         </div>
+        <section id="trustedDevices" class="hidden" aria-labelledby="trustedDevicesTitle">
+            <h2 id="trustedDevicesTitle">Trusted devices</h2>
+            <p>Lost a device, or trusted one by mistake? This locks the admin and usage pages on every device, including this one, until you use a new emailed link.</p>
+            <button id="adminForgetBtn" type="button">Forget all my devices</button>
+        </section>
     </main>
     <footer>
         <p>

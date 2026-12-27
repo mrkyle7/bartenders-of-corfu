@@ -631,14 +631,20 @@ class Db:
         )
         return len(response.data) == 1
 
-    def use_all_email_verifications(self, user_id: UUID) -> None:
-        (
+    def use_all_email_verifications(
+        self, user_id: UUID, purpose: str | None = None
+    ) -> None:
+        """Ends the player's unused links and unlocked admin browsers, or only
+        those for ``purpose``."""
+        query = (
             self.supabase.table("email_verifications")
             .update({"used_at": self._now()})
             .eq("user_id", str(user_id))
             .is_("used_at", "null")
-            .execute()
         )
+        if purpose:
+            query = query.eq("purpose", purpose)
+        query.execute()
 
     # --- Families (app/family.py) ---
 

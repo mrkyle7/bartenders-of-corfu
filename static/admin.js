@@ -33,6 +33,7 @@ async function loadUsers() {
     const data = await response.json();
     document.getElementById('adminLocked').classList.add('hidden');
     document.getElementById('userTableContainer').classList.remove('hidden');
+    document.getElementById('trustedDevices').classList.remove('hidden');
     renderUsers(data.users);
 }
 
@@ -143,12 +144,17 @@ async function changeBlock(userId, action) {
 /** Admin powers need a link from the admin's email (app/admin_unlock.py). */
 function showLocked() {
     document.getElementById('userTableContainer').classList.add('hidden');
+    document.getElementById('trustedDevices').classList.add('hidden');
     document.getElementById('adminLocked').classList.remove('hidden');
     const btn = document.getElementById('adminUnlockBtn');
     btn.onclick = async () => {
         clearAdminError();
         btn.disabled = true;
-        const response = await fetch('/v1/admin/unlock', { method: 'POST' }).catch(() => null);
+        const response = await fetch('/v1/admin/unlock', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ trust: document.getElementById('adminTrust').checked }),
+        }).catch(() => null);
         btn.disabled = false;
         if (response && response.ok) {
             document.getElementById('adminLockedText').textContent =
@@ -161,15 +167,34 @@ function showLocked() {
     };
 }
 
-/** Opened from the emailed link: /admin#unlock=<token>. */
+/** Locks every browser again, trusted ones and this one included. */
+async function forgetDevices() {
+    clearAdminError();
+    const btn = document.getElementById('adminForgetBtn');
+    btn.disabled = true;
+    const response = await fetch('/v1/admin/lock', { method: 'POST' }).catch(() => null);
+    btn.disabled = false;
+    if (!response || !response.ok) {
+        showAdminError("Couldn't forget your devices. Please try again.");
+        return;
+    }
+    document.getElementById('adminLockedText').textContent =
+        "Every device is locked. To use this page again, we'll email you a new link.";
+    showLocked();
+    document.getElementById('adminUnlockBtn').focus();
+}
+
+/** Opened from the emailed link: /admin#unlock=<token>, and &trust=1 if they
+ * chose to trust the device. */
 async function useUnlockLink() {
-    const token = new URLSearchParams(window.location.hash.slice(1)).get('unlock');
+    const link = new URLSearchParams(window.location.hash.slice(1));
+    const token = link.get('unlock');
     if (!token) return null;
     history.replaceState(null, '', window.location.pathname);
     const response = await fetch('/v1/admin/unlock/confirm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token }),
+        body: JSON.stringify({ token, trust: link.get('trust') === '1' }),
     }).catch(() => null);
     if (response && response.ok) return null;
     const data = response ? await response.json().catch(() => ({})) : {};
@@ -177,6 +202,7 @@ async function useUnlockLink() {
 }
 
 async function adminInit() {
+    document.getElementById('adminForgetBtn').onclick = forgetDevices;
     const problem = await useUnlockLink();
     await setUserHeader();
     await loadUsers();
