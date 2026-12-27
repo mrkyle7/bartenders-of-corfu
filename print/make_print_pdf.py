@@ -18,11 +18,29 @@ from reportlab.lib.colors import HexColor, black, white
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.units import mm
 from reportlab.lib.utils import simpleSplit
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
 OUT = (
     Path(__file__).parent.parent / "static" / "print" / "bartenders-print-and-play.pdf"
 )
+
+# Embedded in the PDF. The built-in Helvetica and Times only name a font, so each
+# phone or printer would swap in one of its own and the text would look different.
+FONTS = {
+    "Sans": "LiberationSans-Regular",
+    "Sans-Bold": "LiberationSans-Bold",
+    "Sans-Italic": "LiberationSans-Italic",
+    "Serif": "LiberationSerif-Regular",
+    "Serif-Bold": "LiberationSerif-Bold",
+    "Serif-Italic": "LiberationSerif-Italic",
+    "Serif-BoldItalic": "LiberationSerif-BoldItalic",
+}
+for _name, _file in FONTS.items():
+    pdfmetrics.registerFont(
+        TTFont(_name, Path(__file__).parent / "fonts" / f"{_file}.ttf")
+    )
 
 CW, CH = 62, 87  # card size, mm
 GREY = HexColor("#9a9a9a")
@@ -57,7 +75,7 @@ def M(v):
     return v * mm
 
 
-def text(c, x, y, s, size=7, font="Helvetica", align="left", color=black):
+def text(c, x, y, s, size=7, font="Sans", align="left", color=black):
     c.setFillColor(color)
     c.setFont(font, size)
     if align == "center":
@@ -68,7 +86,7 @@ def text(c, x, y, s, size=7, font="Helvetica", align="left", color=black):
         c.drawString(M(x), M(y), s)
 
 
-def para(c, x, y, w, s, size=6.6, font="Helvetica", lead=1.2, align="left"):
+def para(c, x, y, w, s, size=6.6, font="Sans", lead=1.2, align="left"):
     """Wrapped text from top line baseline y downward; returns next y."""
     c.setFillColor(black)
     for chunk in s.split("\n"):
@@ -95,7 +113,7 @@ def token(c, x, y, key, r=2.9, size=None):
         c.drawPath(p, fill=1, stroke=1)
     else:
         c.circle(M(x), M(y), M(r), fill=1, stroke=1)
-    text(c, x, y - r * 0.33, code, size or r * 2.9, "Helvetica-Bold", "center", ink)
+    text(c, x, y - r * 0.33, code, size or r * 2.9, "Sans-Bold", "center", ink)
 
 
 def any_spirit_token(c, x, y, r=2.9):
@@ -110,7 +128,7 @@ def any_spirit_token(c, x, y, r=2.9):
     c.circle(M(x), M(y), M(r), fill=0, stroke=1)
     c.setFillColor(white)
     c.circle(M(x), M(y), M(r * 0.55), fill=1, stroke=0)
-    text(c, x, y - r * 0.3, "?", r * 2.6, "Helvetica-Bold", "center")
+    text(c, x, y - r * 0.3, "?", r * 2.6, "Sans-Bold", "center")
 
 
 def stroke(c, w=0.9, col=black):
@@ -168,7 +186,7 @@ def icon_bottle(c, cx, cy, h=22, label=None):
     c.rect(M(cx - 1.9 * s), M(cy + 10 * s), M(3.8 * s), M(1.6 * s), stroke=1, fill=0)
     c.rect(M(cx - 4 * s), M(cy - 7 * s), M(8 * s), M(5.5 * s), stroke=1, fill=0)
     if label:
-        text(c, cx, cy - 5.6 * s, label, 4.5 * s, "Helvetica-Bold", "center")
+        text(c, cx, cy - 5.6 * s, label, 4.5 * s, "Sans-Bold", "center")
 
 
 def icon_store(c, cx, cy, code):
@@ -284,7 +302,7 @@ def icon_refresher(c, cx, cy):
     stroke(c, 1.1)
     poly(c, [(cx + 8, cy + 7), (cx + 8, cy - 5)])
     poly(c, [(cx + 5.5, cy - 2.5), (cx + 8, cy - 5.5), (cx + 10.5, cy - 2.5)])
-    text(c, cx + 8, cy - 10, "-1 Drunk Level", 6, "Helvetica-Bold", "center")
+    text(c, cx + 8, cy - 10, "-1 Drunk Level", 6, "Sans-Bold", "center")
 
 
 def icon_straw(c, cx, cy):
@@ -300,7 +318,7 @@ def icon_straw(c, cx, cy):
     for i in range(4):
         y = cy + 8.4 + i * 0.7
         c.line(M(cx + 2.2 + i * 0.25), M(y), M(cx + 3.9 + i * 0.25), M(y - 0.2))
-    text(c, cx - 1, cy - 4, "x2", 9, "Helvetica-Bold", "center")
+    text(c, cx - 1, cy - 4, "x2", 9, "Sans-Bold", "center")
 
 
 def icon_umbrella(c, cx, cy):
@@ -315,7 +333,7 @@ def icon_umbrella(c, cx, cy):
         p.curveTo(M(x0 - 1), M(uy + 1.2), M(x0 - 3), M(uy + 1.2), M(x0 - 4), M(uy))
     c.drawPath(p, stroke=1, fill=0)
     c.line(M(ux), M(uy + 4.5), M(ux - 4), M(uy - 11))
-    text(c, cx - 11, cy - 8, "x2", 9, "Helvetica-Bold", "center")
+    text(c, cx - 11, cy - 8, "x2", 9, "Sans-Bold", "center")
 
 
 def icon_medal(c, cx, cy, code=None):
@@ -350,7 +368,7 @@ def icon_medal(c, cx, cy, code=None):
     c.setFillColor(white)
     poly(c, pts, close=True, fill=True)
     c.circle(M(cx), M(cy + 4), M(5.3), stroke=1, fill=0)
-    text(c, cx, cy + 2, "+2", 10, "Helvetica-Bold", "center")
+    text(c, cx, cy + 2, "+2", 10, "Sans-Bold", "center")
 
 
 def icon_greedy(c, cx, cy):
@@ -362,7 +380,7 @@ def icon_greedy(c, cx, cy):
     poly(c, [(cx, cy + 5), (cx, cy - 1)])
     poly(c, [(cx - 2, cy + 1), (cx, cy - 1.5), (cx + 2, cy + 1)])
     glass_rocks(c, cx, cy - 8, 11, ice=False)
-    text(c, cx, cy - 9.5, "FREE", 5.5, "Helvetica-Bold", "center")
+    text(c, cx, cy - 9.5, "FREE", 5.5, "Sans-Bold", "center")
 
 
 def icon_entrepreneur(c, cx, cy):
@@ -379,8 +397,8 @@ def icon_entrepreneur(c, cx, cy):
     c.setFillColor(white)
     c.ellipse(M(cx - 13), M(cy - 1), M(cx - 1), M(cy + 3), stroke=1, fill=1)
     c.circle(M(cx + 6), M(cy + 3), M(7), stroke=1, fill=0)
-    text(c, cx + 6, cy + 0.2, "£", 13, "Helvetica-Bold", "center")
-    text(c, cx + 6, cy - 9, "FREE", 5.5, "Helvetica-Bold", "center")
+    text(c, cx + 6, cy + 0.2, "£", 13, "Sans-Bold", "center")
+    text(c, cx + 6, cy - 9, "FREE", 5.5, "Sans-Bold", "center")
 
 
 def icon_toilet(c, cx, cy):
@@ -397,7 +415,7 @@ def icon_toilet(c, cx, cy):
     p.curveTo(M(cx - 6), M(cy - 5), M(cx - 6), M(cy - 1), M(cx - 2), M(cy + 2))
     c.drawPath(p, stroke=1, fill=0)
     c.line(M(cx - 2), M(cy + 3.4), M(cx + 10.5), M(cy + 3.4))
-    text(c, cx + 16, cy + 6, "FREE", 5.5, "Helvetica-Bold", "center")
+    text(c, cx + 16, cy + 6, "FREE", 5.5, "Sans-Bold", "center")
 
 
 def icon_ice(c, cx, cy):
@@ -427,7 +445,7 @@ def card_band(c, x, y, colors, label, dark_text):
         n > 1 or label == "ORDER"
     ):  # striped band: white pill behind the label so it reads
         c.setFillColor(white)
-        tw = c.stringWidth(label, "Helvetica-Bold", 7.5) / mm + 4
+        tw = c.stringWidth(label, "Sans-Bold", 7.5) / mm + 4
         c.roundRect(
             M(x + CW / 2 - tw / 2),
             M(y + CH - bh + 1.4),
@@ -444,7 +462,7 @@ def card_band(c, x, y, colors, label, dark_text):
         y + CH - bh + 2.3,
         label,
         7.5,
-        "Helvetica-Bold",
+        "Sans-Bold",
         "center",
         black if dark_text else white,
     )
@@ -468,10 +486,10 @@ def points_badge(c, x, y, pts):
         by - 0.4,
         str(pts),
         11 if len(str(pts)) < 2 else 9,
-        "Helvetica-Bold",
+        "Sans-Bold",
         "center",
     )
-    text(c, bx, by - 3.3, "PTS", 3.6, "Helvetica-Bold", "center")
+    text(c, bx, by - 3.3, "PTS", 3.6, "Sans-Bold", "center")
 
 
 def ability_card(c, x, y, d):
@@ -482,7 +500,7 @@ def ability_card(c, x, y, d):
         y + CH - 13.5,
         d["name"],
         10.5 if len(d["name"]) < 20 else 9,
-        "Helvetica-Bold",
+        "Sans-Bold",
         "center",
     )
     d["icon"](c, x + CW / 2, y + CH - 32)
@@ -490,7 +508,7 @@ def ability_card(c, x, y, d):
     cy = y + 39
     stroke(c, 0.5, GREY)
     c.line(M(x + 4), M(cy + 4.5), M(x + CW - 4), M(cy + 4.5))
-    text(c, x + 4.5, cy + 1.6, "CLAIM WITH", 5, "Helvetica-Bold")
+    text(c, x + 4.5, cy + 1.6, "CLAIM WITH", 5, "Sans-Bold")
     tx = x + 4.5 + 3
     ty = cy - 3.2
     for key in d["cost"]:
@@ -499,7 +517,7 @@ def ability_card(c, x, y, d):
         else:
             token(c, tx, ty, key)
         tx += 6.8
-    text(c, tx - 2.5, ty - 1.1, d["cost_text"], 6.3, "Helvetica")
+    text(c, tx - 2.5, ty - 1.1, d["cost_text"], 6.3, "Sans")
     stroke(c, 0.5, GREY)
     c.line(M(x + 4), M(cy - 7.5), M(x + CW - 4), M(cy - 7.5))
     # effect
@@ -518,7 +536,7 @@ def order_card(c, x, y, d):
         y + CH - 14,
         d["name"],
         10.5 if len(d["name"]) < 18 else 9,
-        "Helvetica-Bold",
+        "Sans-Bold",
         "center",
     )
     d["icon"](c, x + CW / 2, y + CH - 30)
@@ -548,9 +566,9 @@ def order_card(c, x, y, d):
     stroke(c, 1)
     c.setFillColor(white)
     c.circle(M(bx), M(by), M(5.2), stroke=1, fill=1)
-    text(c, bx, by - 0.6, "+%d" % d["bonus"], 10.5, "Helvetica-Bold", "center")
-    text(c, bx, by - 3.6, "BONUS", 3.3, "Helvetica-Bold", "center")
-    text(c, x + 5, y + 5, "Drink scores %s" % d["scores"], 5.8, "Helvetica-Oblique")
+    text(c, bx, by - 0.6, "+%d" % d["bonus"], 10.5, "Sans-Bold", "center")
+    text(c, bx, by - 3.6, "BONUS", 3.3, "Sans-Bold", "center")
+    text(c, x + 5, y + 5, "Drink scores %s" % d["scores"], 5.8, "Sans-Italic")
 
 
 # ---------------------------------------------------------------- card data
@@ -814,7 +832,7 @@ def card_sheet(c, items, draw, title):
         "Bartenders of Corfu  ·  %s  ·  cards 62 x 87 mm: print at 100%% (actual size)"
         % title,
         6.5,
-        "Helvetica",
+        "Sans",
         "center",
         GREY,
     )
@@ -828,9 +846,7 @@ def space(c, x, y, r, col=black, dash=False, w=0.8, label=None, lsize=5.5):
     c.circle(M(x), M(y), M(r), stroke=1, fill=0)
     c.setDash()
     if label:
-        text(
-            c, x, y - lsize / 2 / 2.835 * 0.8, label, lsize, "Helvetica", "center", GREY
-        )
+        text(c, x, y - lsize / 2 / 2.835 * 0.8, label, lsize, "Sans", "center", GREY)
 
 
 TOK_R = 13.5  # chip space radius: 27 mm across, for 25 mm chips
@@ -860,16 +876,16 @@ def player_mat(c):
             c.setDash(2, 1.5)
             c.circle(M(gx + dx), M(sy), M(TOK_R), stroke=1, fill=0)
             c.setDash()
-        text(c, gx, sy + 16.5, "GLASS %d" % (gi + 1), 9, "Helvetica-Bold", "center")
-        text(c, gx, sy + 16.5 - 3.6, "specials", 5.5, "Helvetica", "center", PURPLE)
+        text(c, gx, sy + 16.5, "GLASS %d" % (gi + 1), 9, "Sans-Bold", "center")
+        text(c, gx, sy + 16.5 - 3.6, "specials", 5.5, "Sans", "center", PURPLE)
 
     rx0 = 131
-    text(c, rx0, H - 19, "BARTENDER'S MAT", 15, "Helvetica-Bold")
+    text(c, rx0, H - 19, "BARTENDER'S MAT", 15, "Sans-Bold")
     text(c, rx0 + 75, H - 19, "Name: ______________________", 9)
 
     # bladder: 8 spaces, toilet tokens cover spaces 8, 7, 6, 5
     by = H - 28
-    text(c, rx0, by, "BLADDER", 11, "Helvetica-Bold")
+    text(c, rx0, by, "BLADDER", 11, "Sans-Bold")
     text(
         c,
         rx0 + 22,
@@ -888,17 +904,17 @@ def player_mat(c):
             y + TOK_R - 3,
             str(k + 1),
             7,
-            "Helvetica-Bold",
+            "Sans-Bold",
             "left",
             GREY,
         )
         if k >= 4:
-            text(c, x, y - 1, "WC %d" % (8 - k), 6, "Helvetica", "center", GREY)
+            text(c, x, y - 1, "WC %d" % (8 - k), 6, "Sans", "center", GREY)
     bottom = by - 3 - 2 * TOK_R - PITCH
 
     # drunk track
     dy = bottom - 24
-    text(c, rx0, dy + 20.3, "DRUNK LEVEL", 11, "Helvetica-Bold")
+    text(c, rx0, dy + 20.3, "DRUNK LEVEL", 11, "Sans-Bold")
     text(
         c,
         rx0 + 30,
@@ -919,15 +935,15 @@ def player_mat(c):
         x = rx0 + k * cw
         stroke(c, 0.9)
         c.rect(M(x), M(dy), M(cw), M(18), stroke=1, fill=0)
-        text(c, x + cw / 2, dy + 10, n, 13, "Helvetica-Bold", "center")
-        text(c, x + cw / 2, dy + 5.5, nm, 6.5, "Helvetica", "center")
+        text(c, x + cw / 2, dy + 10, n, 13, "Sans-Bold", "center")
+        text(c, x + cw / 2, dy + 5.5, nm, 6.5, "Sans", "center")
         text(
             c,
             x + cw / 2,
             dy + 1.8,
             "take %d" % (3 + k),
             5.5,
-            "Helvetica",
+            "Sans",
             "center",
             GREY,
         )
@@ -937,7 +953,7 @@ def player_mat(c):
     c.setLineWidth(2.2)
     c.line(M(hx + cw / 2), M(dy + 8), M(hx + cw / 2), M(dy + 15))
     c.line(M(hx + cw / 2 - 3.5), M(dy + 11.5), M(hx + cw / 2 + 3.5), M(dy + 11.5))
-    text(c, hx + cw / 2, dy + 3, "HOSPITAL", 6, "Helvetica-Bold", "center")
+    text(c, hx + cw / 2, dy + 3, "HOSPITAL", 6, "Sans-Bold", "center")
 
     # reserved order (card upright)
     ox, oy = rx0, 7
@@ -945,12 +961,12 @@ def player_mat(c):
     c.setDash(3, 2)
     c.roundRect(M(ox), M(oy), M(63), M(88), M(3), stroke=1, fill=0)
     c.setDash()
-    text(c, ox + 31.5, oy + 46, "RESERVED ORDER", 8, "Helvetica-Bold", "center", GREY)
-    text(c, ox + 31.5, oy + 41, "(one at a time)", 6, "Helvetica", "center", GREY)
+    text(c, ox + 31.5, oy + 46, "RESERVED ORDER", 8, "Sans-Bold", "center", GREY)
+    text(c, ox + 31.5, oy + 41, "(one at a time)", 6, "Sans", "center", GREY)
 
     # toilet tokens home
     tx = ox + 70
-    text(c, tx, dy - 6, "TOILET TOKENS", 8, "Helvetica-Bold")
+    text(c, tx, dy - 6, "TOILET TOKENS", 8, "Sans-Bold")
     for k in range(4):
         space(
             c,
@@ -977,7 +993,7 @@ def bar_board(c):
     W, H = pw / mm, ph / mm
     stroke(c, 1.2)
     c.roundRect(M(6), M(6), M(W - 12), M(H - 12), M(4), stroke=1, fill=0)
-    text(c, 14, H - 18, "THE BAR", 16, "Helvetica-Bold")
+    text(c, 14, H - 18, "THE BAR", 16, "Sans-Bold")
     text(
         c,
         14,
@@ -988,21 +1004,21 @@ def bar_board(c):
     )
     # open display
     dy = H - 60
-    text(c, W / 2, dy + 22, "OPEN DISPLAY", 11, "Helvetica-Bold", "center")
+    text(c, W / 2, dy + 22, "OPEN DISPLAY", 11, "Sans-Bold", "center")
     text(
         c,
         W / 2,
         dy + 17,
         "5 spirits and mixers, for anyone to take",
         7,
-        "Helvetica",
+        "Sans",
         "center",
     )
     for k in range(5):
         space(c, W / 2 + (k - 2) * (PITCH + 3), dy, TOK_R, black, w=1.2)
     # specials tray: room for all 10 specials (2 of each), in two rows
     ty, th = 14, 92
-    text(c, W / 2, ty + th + 5, "SPECIALS TRAY", 11, "Helvetica-Bold", "center", PURPLE)
+    text(c, W / 2, ty + th + 5, "SPECIALS TRAY", 11, "Sans-Bold", "center", PURPLE)
     stroke(c, 1.2, PURPLE)
     c.roundRect(M(60), M(ty), M(W - 120), M(th), M(6), stroke=1, fill=0)
     for row in range(2):
@@ -1023,7 +1039,7 @@ def bar_board(c):
         9,
         "Card rows go on the Orders and Ability Cards sheets.",
         7,
-        "Helvetica-Oblique",
+        "Sans-Italic",
         "center",
     )
     c.showPage()
@@ -1187,7 +1203,7 @@ def pour_mat(c, y0, who):
     hh = A4[1] / mm / 2
     stroke(c, 1.2)
     c.roundRect(M(7), M(y0 + 7), M(W - 14), M(hh - 14), M(4), stroke=1, fill=0)
-    text(c, 13, y0 + hh - 18, "THIS TURN", 13, "Helvetica-Bold")
+    text(c, 13, y0 + hh - 18, "THIS TURN", 13, "Sans-Bold")
     text(
         c,
         45,
@@ -1212,9 +1228,9 @@ def pour_mat(c, y0, who):
         )
         c.setLineWidth(3)
         c.line(M(gx - 16.5), M(base), M(gx + 16.5), M(base))
-        text(c, gx, y0 + 16, "CUP %d" % (i + 1), 11, "Helvetica-Bold", "center")
+        text(c, gx, y0 + 16, "CUP %d" % (i + 1), 11, "Sans-Bold", "center")
     face(c, 150, y0 + 70, 38, who)
-    text(c, 150, y0 + 16, "DRINK", 11, "Helvetica-Bold", "center")
+    text(c, 150, y0 + 16, "DRINK", 11, "Sans-Bold", "center")
 
 
 def pour_mats(c):
@@ -1227,7 +1243,7 @@ def pour_mats(c):
         c.setDash(4, 3)
         c.line(M(0), M(H / 2), M(W), M(H / 2))
         c.setDash()
-        text(c, 4, H / 2 + 1, "cut", 6, "Helvetica-Oblique", "left", GREY)
+        text(c, 4, H / 2 + 1, "cut", 6, "Sans-Italic", "left", GREY)
         c.showPage()
 
 
@@ -1262,17 +1278,17 @@ def crib_sheet(c, x0, y0):
     x, tw = x0 + 11, w - 22
     stroke(c, 1.2)
     c.roundRect(M(x0 + 6), M(y0 + 6), M(w - 12), M(h - 12), M(4), stroke=1, fill=0)
-    text(c, x0 + w / 2, y0 + h - 16, "YOUR TURN", 15, "Helvetica-Bold", "center")
+    text(c, x0 + w / 2, y0 + h - 16, "YOUR TURN", 15, "Sans-Bold", "center")
     y = y0 + h - 24
 
     def section(y, title, note, items):
-        text(c, x, y, title, 9.5, "Helvetica-Bold")
-        text(c, x + tw, y, note, 7.5, "Helvetica-Oblique", "right")
+        text(c, x, y, title, 9.5, "Sans-Bold")
+        text(c, x + tw, y, note, 7.5, "Sans-Italic", "right")
         stroke(c, 0.6)
         c.line(M(x), M(y - 1.6), M(x + tw), M(y - 1.6))
         y -= 6
         for name, what in items:
-            text(c, x, y, name, 8.5, "Helvetica-Bold")
+            text(c, x, y, name, 8.5, "Sans-Bold")
             y = para(c, x, y - 3.5, tw, what, 7.5, lead=1.15) - 1.4
         return y - 1.6
 
@@ -1331,12 +1347,12 @@ def card_spot(c, x, y, title, sub=None, kind="row"):
         y + 46,
         title,
         9 if kind != "row" else 14,
-        "Helvetica-Bold",
+        "Sans-Bold",
         "center",
         col,
     )
     if sub:
-        text(c, x + 31.5, y + 40, sub, 6.5, "Helvetica", "center", col)
+        text(c, x + 31.5, y + 40, sub, 6.5, "Sans", "center", col)
 
 
 def market_sheet(c, title, note, spots, cols=3, land=False):
@@ -1346,7 +1362,7 @@ def market_sheet(c, title, note, spots, cols=3, land=False):
     W, H = size[0] / mm, size[1] / mm
     gap_x, gap_y = 4, 4
     x0 = (W - cols * 63 - (cols - 1) * gap_x) / 2
-    text(c, x0, H - 14, title, 14, "Helvetica-Bold")
+    text(c, x0, H - 14, title, 14, "Sans-Bold")
     text(c, x0, H - 19.5, note, 7)
     top = H - 24
     for col, row, t, sub, kind in spots:
@@ -1398,7 +1414,7 @@ def score_track(c):
     W, H = pw / mm, ph / mm
     stroke(c, 1.2)
     c.roundRect(M(6), M(6), M(W - 12), M(H - 12), M(4), stroke=1, fill=0)
-    text(c, 14, H - 20, "SCORE TRACK", 18, "Helvetica-Bold")
+    text(c, 14, H - 20, "SCORE TRACK", 18, "Sans-Bold")
     text(
         c,
         14,
@@ -1423,19 +1439,19 @@ def score_track(c):
             y + ch - 7,
             str(n),
             12,
-            "Helvetica-Bold" if target else "Helvetica",
+            "Sans-Bold" if target else "Sans",
         )
         if target:
             label = {30: "4 PLAYERS", 35: "3 PLAYERS", 40: "2 PLAYERS"}[n]
-            text(c, x + cw / 2, y + 3, label, 6, "Helvetica-Bold", "center")
-            text(c, x + cw - 2.5, y + ch - 7, "TARGET", 5.5, "Helvetica-Bold", "right")
+            text(c, x + cw / 2, y + 3, label, 6, "Sans-Bold", "center")
+            text(c, x + cw - 2.5, y + ch - 7, "TARGET", 5.5, "Sans-Bold", "right")
     text(
         c,
         W / 2,
         top - 5 * ch - 6,
         "Past 49? Go round again and remember to add 50.",
         7,
-        "Helvetica-Oblique",
+        "Sans-Italic",
         "center",
     )
     c.showPage()
@@ -1451,11 +1467,11 @@ def dotted(c, x1, x2, y):
 
 def menu_item(c, x, y, w, name, price, desc=None, tokens=None, size=11):
     """A menu line: name ..... price, with an optional italic description below."""
-    text(c, x, y, name, size, "Times-Bold")
-    nw = c.stringWidth(name, "Times-Bold", size) / mm
-    pw_ = c.stringWidth(price, "Times-Bold", size) / mm
+    text(c, x, y, name, size, "Serif-Bold")
+    nw = c.stringWidth(name, "Serif-Bold", size) / mm
+    pw_ = c.stringWidth(price, "Serif-Bold", size) / mm
     dotted(c, x + nw + 2, x + w - pw_ - 2, y + 0.4)
-    text(c, x + w, y, price, size, "Times-Bold", "right")
+    text(c, x + w, y, price, size, "Serif-Bold", "right")
     yy = y - 5
     if tokens:
         tx = x + 2.2
@@ -1476,15 +1492,15 @@ def menu_item(c, x, y, w, name, price, desc=None, tokens=None, size=11):
                 token(c, tx, yy + 1.2, key, r=2.1)
                 tx += 4.8
         if desc:
-            text(c, tx + 0.5, yy, desc, 8.5, "Times-Italic")
+            text(c, tx + 0.5, yy, desc, 8.5, "Serif-Italic")
     elif desc:
-        text(c, x, yy, desc, 8.5, "Times-Italic")
+        text(c, x, yy, desc, 8.5, "Serif-Italic")
     return yy
 
 
 def menu_heading(c, cx, y, title):
-    text(c, cx, y, title, 13, "Times-Bold", "center")
-    tw = c.stringWidth(title, "Times-Bold", 13) / mm
+    text(c, cx, y, title, 13, "Serif-Bold", "center")
+    tw = c.stringWidth(title, "Serif-Bold", 13) / mm
     stroke(c, 0.5)
     c.line(M(cx - tw / 2 - 22), M(y + 1.5), M(cx - tw / 2 - 4), M(y + 1.5))
     c.line(M(cx + tw / 2 + 4), M(y + 1.5), M(cx + tw / 2 + 22), M(y + 1.5))
@@ -1508,15 +1524,15 @@ def drinks_menu(c):
     stroke(c, 0.5)
     c.rect(M(12.5), M(12.5), M(W - 25), M(H - 25), stroke=1, fill=0)
     cx = W / 2
-    text(c, cx, H - 30, "BARTENDERS OF CORFU", 10, "Times-Roman", "center")
-    text(c, cx, H - 43, "Drinks Menu", 30, "Times-BoldItalic", "center")
+    text(c, cx, H - 30, "BARTENDERS OF CORFU", 10, "Serif", "center")
+    text(c, cx, H - 43, "Drinks Menu", 30, "Serif-BoldItalic", "center")
     text(
         c,
         cx,
         H - 50,
         "prices in points  ·  no triples, this is a classy bar",
         9,
-        "Times-Italic",
+        "Serif-Italic",
         "center",
     )
     glass_martini(c, cx - 48, H - 39, 13)
@@ -1536,7 +1552,7 @@ def drinks_menu(c):
         y,
         "a spirit and one kind of mixer, as much mixer as you like",
         8,
-        "Times-Italic",
+        "Serif-Italic",
         "center",
     )
     y -= 9
@@ -1545,8 +1561,8 @@ def drinks_menu(c):
     for name, s, m in SIMPLE:
         token(c, lx + 2.2, y + 1.2, s, r=2.1)
         token(c, lx + 7, y + 1.2, m, r=2.1)
-        text(c, lx + 11, y, name, 10, "Times-Roman")
-        text(c, lx + colw, y, "1 / 3", 10, "Times-Roman", "right")
+        text(c, lx + 11, y, name, 10, "Serif")
+        text(c, lx + colw, y, "1 / 3", 10, "Serif", "right")
         y -= 6.5
 
     y -= 7
@@ -1584,7 +1600,7 @@ def drinks_menu(c):
         y,
         "Vodka, rum, whisky or gin. Ice comes from an Ice Bucket card.",
         8,
-        "Times-Italic",
+        "Serif-Italic",
     )
 
     # right column: cocktails
@@ -1597,7 +1613,7 @@ def drinks_menu(c):
         y,
         "exactly the recipe, nothing extra",
         8,
-        "Times-Italic",
+        "Serif-Italic",
         "center",
     )
     y -= 9
@@ -1614,14 +1630,14 @@ def drinks_menu(c):
         M(rx - 2), M(y - box_h + 8), M(colw + 4), M(box_h), M(2), stroke=1, fill=0
     )
     text(
-        c, rx + colw / 2, y + 1.5, "HOUSE SPECIAL", 7.5, "Times-Bold", "center", PURPLE
+        c, rx + colw / 2, y + 1.5, "HOUSE SPECIAL", 7.5, "Serif-Bold", "center", PURPLE
     )
     name, spirits, mixers, specials, pts = COCKTAILS[0]
     toks = [k for k, n in spirits + mixers for _ in range(n)] + ["|"] + specials
     y = menu_item(
         c, rx + 2, y - 6, colw - 4, name, str(pts), "sugar, lemon", toks, size=12
     )
-    text(c, rx + 2, y - 5, "gin, vodka, tequila, rum and cola", 8.5, "Times-Italic")
+    text(c, rx + 2, y - 5, "gin, vodka, tequila, rum and cola", 8.5, "Serif-Italic")
 
     # mixer guide across the bottom
     gy = 80
@@ -1636,13 +1652,11 @@ def drinks_menu(c):
     gx0 = cx - 55
     for j, sp in enumerate(order):
         token(c, gx0 + 40 + j * 16, gy - 9, sp, r=2.8)
-        text(
-            c, gx0 + 40 + j * 16, gy - 15, spirit_name(sp), 7.5, "Times-Roman", "center"
-        )
+        text(c, gx0 + 40 + j * 16, gy - 15, spirit_name(sp), 7.5, "Serif", "center")
     for i, m in enumerate(MIXERS):
         yy = gy - 22 - i * 7
         token(c, gx0 + 3, yy + 1.2, m, r=2.4)
-        text(c, gx0 + 7, yy, spirit_name(m), 9, "Times-Roman")
+        text(c, gx0 + 7, yy, spirit_name(m), 9, "Serif")
         stroke(c, 0.3, LIGHT)
         c.line(M(gx0), M(yy - 2.4), M(gx0 + 112), M(yy - 2.4))
         for j, sp in enumerate(order):
@@ -1653,7 +1667,7 @@ def drinks_menu(c):
                     c, [(bx - 2, yy + 1.2), (bx - 0.4, yy - 0.6), (bx + 2.6, yy + 2.8)]
                 )
             else:
-                text(c, gx0 + 40 + j * 16, yy, "-", 9, "Times-Roman", "center", GREY)
+                text(c, gx0 + 40 + j * 16, yy, "-", 9, "Serif", "center", GREY)
 
     # footer
     fy = 22
@@ -1666,7 +1680,7 @@ def drinks_menu(c):
         "Serve an order for a tip on top:  long drink or on the rocks +2  ·  slammer +3  ·  "
         "cocktail +4  ·  Long Island +5",
         8.5,
-        "Times-Italic",
+        "Serif-Italic",
         "center",
     )
     text(
@@ -1675,7 +1689,7 @@ def drinks_menu(c):
         fy - 5,
         "Cup doublers and specialists don't count on cocktails or tips.",
         8.5,
-        "Times-Italic",
+        "Serif-Italic",
         "center",
     )
     c.showPage()
@@ -1690,7 +1704,7 @@ def legend_page(c):
         H - 25,
         "Bartenders of Corfu: print-and-play cards and boards",
         15,
-        "Helvetica-Bold",
+        "Sans-Bold",
     )
     y = para(
         c,
@@ -1710,7 +1724,7 @@ def legend_page(c):
         lead=1.35,
     )
     y -= 6
-    text(c, 20, y, "Colour key", 11, "Helvetica-Bold")
+    text(c, 20, y, "Colour key", 11, "Sans-Bold")
     y -= 9
     keys = [
         (col, row, k)
@@ -1748,7 +1762,9 @@ def legend_page(c):
 def main(out):
     # invariant: no timestamps, so an unchanged design gives an unchanged file
     # on any machine (compressed bytes can differ between zlib builds)
-    c = canvas.Canvas(str(out), pagesize=A4, invariant=1, pageCompression=0)
+    c = canvas.Canvas(
+        str(out), pagesize=A4, invariant=1, pageCompression=0, initialFontName="Sans"
+    )
     c.setTitle("Bartenders of Corfu - print and play")
     c.setAuthor("Cheetah Moon Games")
     legend_page(c)
