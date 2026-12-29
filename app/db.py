@@ -831,6 +831,15 @@ class Db:
                 break
         return rows
 
+    def get_play_totals(self, since: datetime) -> dict[str, int]:
+        """Seconds of play in each game, in sittings that ended after ``since``."""
+        rows = (
+            self.supabase.rpc("popular_games", {"p_since": since.isoformat()})
+            .execute()
+            .data
+        )
+        return {row["game"]: row["seconds"] for row in rows}
+
     def get_public_key(self, kid: str) -> bytes | None:
         response = (
             self.supabase.table("public_keys")

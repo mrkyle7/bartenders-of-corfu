@@ -25,6 +25,9 @@ class FakeStore:
         self.asked = (since, limit)
         return self.rows[:limit]
 
+    def get_play_totals(self, since):
+        return self.totals[(NOW - since).days]
+
 
 def _row(user_id, name, game="boxer", managed_by=None, seconds=60):
     return {
@@ -109,3 +112,15 @@ def test_the_report_covers_a_sensible_time(days, used):
     store = FakeStore()
     assert usage.report(days, store, now=NOW)["days"] == used
     assert store.asked[0] == NOW - timedelta(days=used)
+
+
+def test_popular_games_are_only_an_order():
+    store = FakeStore()
+    store.totals = {
+        7: {"cars": 60, "boxer": 900, "home": 5000, "local": 7000},
+        30: {"boxer": 900, "cars": 4000, "bezique": 900},
+    }
+    assert usage.popular(store, now=NOW) == {
+        "week": ["boxer", "cars"],
+        "month": ["cars", "bezique", "boxer"],
+    }

@@ -87,6 +87,25 @@ def signed_out_asks(ctx):
     ctx["resp"] = TestClient(app).get("/v1/admin/usage")
 
 
+@when("someone signed out asks which games are popular")
+def signed_out_asks_popular(ctx):
+    ctx["resp"] = TestClient(app).get("/v1/usage/popular")
+
+
+@then(parsers.parse('"{first}" is more popular than "{second}" this week and month'))
+def more_popular(ctx, first, second):
+    for games in ctx["resp"].json().values():
+        assert games.index(first) < games.index(second)
+
+
+@then("the answer is only the names of games")
+def only_names(ctx):
+    got = ctx["resp"].json()
+    assert set(got) == {"week", "month"}
+    for games in got.values():
+        assert all(re.fullmatch(r"[a-z0-9-]+", game) for game in games)
+
+
 @when(parsers.parse('someone signed out plays "{game}"'))
 def signed_out_plays(ctx, game):
     ctx["resp"] = TestClient(app).post(
