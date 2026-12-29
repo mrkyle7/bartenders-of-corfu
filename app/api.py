@@ -1712,6 +1712,13 @@ async def record_usage(body: Play, request: Request):
     return JSONResponse(status_code=202, content={"ok": True})
 
 
+@app.get("/v1/usage/popular")
+async def popular_games():
+    """The most played games, in order, for the home page's Hot filter. Anyone
+    may ask: it says nothing of who played, or how much."""
+    return JSONResponse(content=await asyncio.to_thread(usage.popular, db))
+
+
 @app.get("/v1/admin/usage")
 async def admin_usage(request: Request, days: int = 30):
     """Who played what, and when. Admins only, from an unlocked browser."""

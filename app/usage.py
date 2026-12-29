@@ -10,6 +10,8 @@ adds it to the player's sitting on that game (``play_sessions``).
 Only signed-in players are recorded: there's nobody to put a guest's play
 against. ``report()`` is what the usage page on cheetahmoongames.com shows,
 to admins who've unlocked their browser (``app/admin_unlock.py``).
+``popular()`` is the one part anyone can see: the games in order of how much
+they're played, for the home page's Hot filter.
 
 Every function takes a ``store`` (``app.db.db``, or a stand-in in tests).
 """
@@ -24,6 +26,7 @@ _GAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 LONGEST = 3600  # seconds one report can cover, or be late by
 MAX_DAYS = 366
 MAX_SESSIONS = 20_000
+NOT_GAMES = {"home", "local"}
 
 
 class UsageError(Exception):
@@ -81,6 +84,19 @@ def report(days: int, store, now=None) -> dict:
             ]
         )
     return {"days": days, "players": players, "sessions": sessions, "more": more}
+
+
+def popular(store, now=None) -> dict:
+    """The games played in the last 7 and 30 days, most played first, by total
+    playing time. Public, so only the order: no times, and nothing of who
+    played."""
+    now = now or datetime.now(timezone.utc)
+    ranked = {}
+    for name, days in (("week", 7), ("month", 30)):
+        totals = store.get_play_totals(now - timedelta(days=days))
+        games = [game for game in totals if game not in NOT_GAMES]
+        ranked[name] = sorted(games, key=lambda game: (-totals[game], game))
+    return ranked
 
 
 def _seconds(stamp: str) -> int:

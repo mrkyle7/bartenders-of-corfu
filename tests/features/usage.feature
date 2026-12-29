@@ -50,6 +50,14 @@ Feature: Usage
     When someone signed out plays "boxer"
     Then the response status should be 401
 
+  Scenario: Anyone can see which games are played most, but not by whom
+    When "Zed" plays "hot-test-a" for 3000 seconds, ending 0 seconds ago
+    And "Zed" plays "hot-test-b" for 3500 seconds, ending 0 seconds ago
+    And someone signed out asks which games are popular
+    Then the response status should be 200
+    And "hot-test-b" is more popular than "hot-test-a" this week and month
+    And the answer is only the names of games
+
   Scenario: Nonsense isn't recorded
     When "Zed" plays "NOT A GAME" for 60 seconds, ending 0 seconds ago
     Then the response status should be 400
