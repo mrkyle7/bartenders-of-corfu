@@ -117,10 +117,24 @@ def test_the_report_covers_a_sensible_time(days, used):
 def test_popular_games_are_only_an_order():
     store = FakeStore()
     store.totals = {
-        7: {"cars": 60, "boxer": 900, "home": 5000, "local": 7000},
-        30: {"boxer": 900, "cars": 4000, "bezique": 900},
+        7: {"cars": (60, 1), "boxer": (900, 1), "home": (5000, 90), "local": (1, 1)},
+        30: {"boxer": (900, 2), "cars": (4000, 2), "bezique": (900, 2)},
     }
     assert usage.popular(store, now=NOW) == {
         "week": ["boxer", "cars"],
         "month": ["cars", "bezique", "boxer"],
+    }
+
+
+def test_many_quick_turns_rank_with_long_plays():
+    store = FakeStore()
+    week = {
+        "spell-battle": (9000, 3),  # an hour at a time
+        "bartenders": (1200, 20),  # a minute at a time, often
+        "boxer": (2400, 4),  # longer than Bartenders in all, but seldom
+    }
+    store.totals = {7: week, 30: {}}
+    assert usage.popular(store, now=NOW) == {
+        "week": ["bartenders", "spell-battle", "boxer"],
+        "month": [],
     }

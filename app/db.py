@@ -831,14 +831,15 @@ class Db:
                 break
         return rows
 
-    def get_play_totals(self, since: datetime) -> dict[str, int]:
-        """Seconds of play in each game, in sittings that ended after ``since``."""
+    def get_play_totals(self, since: datetime) -> dict[str, tuple[int, int]]:
+        """Each game's seconds of play and number of sittings, counting
+        sittings that ended after ``since``."""
         rows = (
             self.supabase.rpc("popular_games", {"p_since": since.isoformat()})
             .execute()
             .data
         )
-        return {row["game"]: row["seconds"] for row in rows}
+        return {row["game"]: (row["seconds"], row["plays"]) for row in rows}
 
     def get_public_key(self, kid: str) -> bytes | None:
         response = (
