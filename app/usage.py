@@ -10,8 +10,8 @@ adds it to the player's sitting on that game (``play_sessions``).
 Only signed-in players are recorded: there's nobody to put a guest's play
 against. ``report()`` is what the usage page on cheetahmoongames.com shows,
 to admins who've unlocked their browser (``app/admin_unlock.py``).
-``popular()`` is the one part anyone can see: the games in order of how much
-they're played, for the home page's Hot filter.
+``popular()`` is the one part anyone can see: the games in order of how long and
+how often they're played, for the home page's Hot filter.
 
 Every function takes a ``store`` (``app.db.db``, or a stand-in in tests).
 """
@@ -87,16 +87,28 @@ def report(days: int, store, now=None) -> dict:
 
 
 def popular(store, now=None) -> dict:
-    """The games played in the last 7 and 30 days, most played first, by total
-    playing time. Public, so only the order: no times, and nothing of who
-    played."""
+    """The games played in the last 7 and 30 days, hottest first. Public, so
+    only the order: no times or counts, and nothing of who played."""
     now = now or datetime.now(timezone.utc)
-    ranked = {}
-    for name, days in (("week", 7), ("month", 30)):
-        totals = store.get_play_totals(now - timedelta(days=days))
-        games = [game for game in totals if game not in NOT_GAMES]
-        ranked[name] = sorted(games, key=lambda game: (-totals[game], game))
-    return ranked
+    return {
+        name: _hottest(store.get_play_totals(now - timedelta(days=days)))
+        for name, days in (("week", 7), ("month", 30))
+    }
+
+
+def _hottest(totals: dict[str, tuple[int, int]]) -> list[str]:
+    """Games by their share of all the playing time plus their share of all
+    the plays (sittings), so a game of quick turns, like Bartenders, can rank
+    with one that's played for an hour at a time."""
+    games = {game: t for game, t in totals.items() if game not in NOT_GAMES}
+    all_seconds = sum(seconds for seconds, _ in games.values()) or 1
+    all_plays = sum(plays for _, plays in games.values()) or 1
+
+    def heat(game):
+        seconds, plays = games[game]
+        return seconds / all_seconds + plays / all_plays
+
+    return sorted(games, key=lambda game: (-heat(game), game))
 
 
 def _seconds(stamp: str) -> int:

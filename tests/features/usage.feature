@@ -58,6 +58,14 @@ Feature: Usage
     And "hot-test-b" is more popular than "hot-test-a" this week and month
     And the answer is only the names of games
 
+  Scenario: A game played often can be more popular than one played for longer
+    When "Zed" plays "hot-test-c" for 60 seconds, ending 0 seconds ago
+    And "Zed" plays "hot-test-c" for 60 seconds, ending 1200 seconds ago
+    And "Zed" plays "hot-test-c" for 60 seconds, ending 2400 seconds ago
+    And "Zed" plays "hot-test-d" for 190 seconds, ending 0 seconds ago
+    And someone signed out asks which games are popular
+    Then "hot-test-c" is more popular than "hot-test-d" this week and month
+
   Scenario: Nonsense isn't recorded
     When "Zed" plays "NOT A GAME" for 60 seconds, ending 0 seconds ago
     Then the response status should be 400
