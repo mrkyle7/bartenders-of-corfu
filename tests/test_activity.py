@@ -200,6 +200,60 @@ def test_guest_names_are_cleaned(typed, shown):
     assert activity.clean_guest_name(typed) == shown
 
 
+# ── What a game tells the owner itself ─────────────────────────
+
+
+def test_a_game_tells_the_owner_something(fake):
+    assert activity.tell_owner(
+        "spell-battle", "Badly said: crow", "In Alba's voice", "/admin/reports", now=T0
+    )
+    [msg] = fake.sent
+    assert msg["title"] == "Badly said: crow"
+    assert msg["body"] == "In Alba's voice"
+    assert msg["url"] == "https://spell-battle.cheetahmoongames.com/admin/reports"
+    assert msg["tag"] == "game-spell-battle"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "//evil.example",
+        "https://evil.example",
+        "/a?b=c",
+        "admin",
+        ".evil.example",
+        "/\n",
+    ],
+)
+def test_it_only_opens_the_games_own_pages(fake, path):
+    activity.tell_owner("spell-battle", "Hello", "", path, now=T0)
+    assert fake.sent[0]["url"] == "https://spell-battle.cheetahmoongames.com/"
+
+
+def test_what_a_game_says_is_cleaned(fake):
+    activity.tell_owner("spell-battle", "a\nb" + "x" * 200, "c\x00" + "d" * 300, now=T0)
+    [msg] = fake.sent
+    assert msg["title"].startswith("a bx") and len(msg["title"]) == 80
+    assert len(msg["body"]) == 200 and msg["body"].isprintable()
+    assert not activity.tell_owner("spell-battle", " \n ", "", now=T0)
+
+
+def test_a_game_can_only_say_so_much_in_an_hour(fake):
+    for _ in range(activity.TOLD_PER_HOUR + 5):
+        activity.tell_owner("spell-battle", "Hello", "", now=T0)
+    assert len(fake.sent) == activity.TOLD_PER_HOUR
+    assert activity.tell_owner("the-boxer", "Hello", "", now=T0)
+    assert activity.tell_owner(
+        "spell-battle", "Hello", "", now=T0 + timedelta(minutes=61)
+    )
+
+
+def test_nobody_is_told_without_an_owner(fake, monkeypatch):
+    monkeypatch.delenv("LOGIN_ALERTS_TO")
+    assert not activity.tell_owner("spell-battle", "Hello", "", now=T0)
+    assert fake.sent == []
+
+
 # ── Games vouching for guests ──────────────────────────────────
 
 _KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)

@@ -30,6 +30,11 @@ self.addEventListener('push', (e) => {
 self.addEventListener('notificationclick', (e) => {
     e.notification.close();
     const url = new URL(e.notification.data?.url || '/', self.location.origin);
+    // Another game's page (one that told the owner something): a tab of its own
+    if (url.origin !== self.location.origin) {
+        e.waitUntil(self.clients.openWindow(url.href));
+        return;
+    }
     const gameId = url.searchParams.get('id');
     // The game page (/bar; old /game and /play links redirect there)
     const isGamePage = (u) => ['/game', '/play', '/bar'].includes(u.pathname);
