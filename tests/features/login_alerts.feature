@@ -67,3 +67,13 @@ Feature: Telling the owner when players come back
     When something that isn't one of our games reports a guest called "Bob"
     Then the response status should be 401
     And the owner is told nothing
+
+  Scenario: A game tells the owner about a word that's said badly
+    When Spell Battle tells the owner "Badly said: crow"
+    Then the response status should be 202
+    And the owner is sent to "https://spell-battle.cheetahmoongames.com/admin/reports" by "Badly said: crow"
+
+  Scenario: Only our games can tell the owner things
+    When something that isn't one of our games tells the owner "Badly said: crow"
+    Then the response status should be 401
+    And the owner is told nothing

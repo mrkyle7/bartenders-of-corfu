@@ -19,6 +19,10 @@ Cloud Run service account (``verify_game()``), which also says which game it
 is. A guest is known only by their name, so the same rule applies per game
 and name (``guest_visits``).
 
+Games can also tell the owner something themselves (a player reporting a word
+that's said badly, say): ``tell_owner()``, through ``POST
+/v1/activity/tell-owner``, vouched for the same way.
+
 Bots and the owner themselves are never reported. Without ``LOGIN_ALERTS_TO``
 nothing is recorded or sent.
 """
@@ -57,7 +61,13 @@ GAME_NAMES = {
 }
 _PLACE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 
+# What a game tells the owner itself: at most this many an hour from each game,
+# and it can only open a page of that game's.
+TOLD_PER_HOUR = 30
+_GAME_PATH = re.compile(r"/(?:[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*)?")
+
 _last_recorded: dict[str, datetime] = {}
+_told: dict[str, list[datetime]] = {}
 _lock = threading.Lock()
 _worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="activity")
 
@@ -151,6 +161,39 @@ def report_guest(place: str, name: str) -> Future:
     return _worker.submit(guest_seen, place, name)
 
 
+def _clean(text, most: int) -> str:
+    """One line of printable text, at most ``most`` characters."""
+    shown = "".join(ch if ch.isprintable() else " " for ch in str(text or ""))
+    return " ".join(shown.split())[:most].strip()
+
+
+def tell_owner(
+    place: str, title: str, body: str, path: str = "/", *, now: datetime | None = None
+) -> bool:
+    """Sends the owner a notification from a game, which opens ``path`` on that
+    game's site. A newer one from the same game takes the last one's place.
+    Returns whether it was sent. Never raises."""
+    try:
+        to = owner()
+        title = _clean(title, 80)
+        if not to or not title:
+            return False
+        now = now or datetime.now(timezone.utc)
+        with _lock:
+            lately = [t for t in _told.get(place, []) if now - t < timedelta(hours=1)]
+            if len(lately) >= TOLD_PER_HOUR:
+                return False
+            _told[place] = [*lately, now]
+        if not _GAME_PATH.fullmatch(path):
+            path = "/"
+        url = f"https://{place}.cheetahmoongames.com{path}"
+        _notify(to, place, title, _clean(body, 200), url=url, tag=f"game-{place}")
+        return True
+    except Exception:
+        logger.exception("Couldn't pass on what %s told the owner", place)
+        return False
+
+
 # Games vouch for their guests with a Google identity token for their Cloud
 # Run service account, which Cloud Run's metadata server gives them, made out
 # to this audience. Every game's account is "<service>-run@<project>".
@@ -204,9 +247,18 @@ def forget() -> None:
     """Clears what this server remembers recording (for tests)."""
     with _lock:
         _last_recorded.clear()
+        _told.clear()
 
 
-def _notify(to: str, tag_id: str, title: str, what: str) -> None:
+def _notify(
+    to: str,
+    tag_id: str,
+    title: str,
+    what: str,
+    *,
+    url: str = "/",
+    tag: str | None = None,
+) -> None:
     recipient = db.get_user_by_username(to)
     if not recipient or recipient.status != "active":
         logger.warning("LOGIN_ALERTS_TO names no active account; not notifying")
@@ -220,8 +272,8 @@ def _notify(to: str, tag_id: str, title: str, what: str) -> None:
             },
             title=title,
             body=what,
-            url="/",
-            tag=f"seen-{tag_id}",
+            url=url,
+            tag=tag or f"seen-{tag_id}",
         )
         if not ok:
             db.delete_push_subscription(sub["endpoint"])
