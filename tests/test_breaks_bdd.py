@@ -62,6 +62,11 @@ def set_child(ctx, parent, child, minutes):
     )
 
 
+@when(parsers.parse('"{name}" turns his countdown clock on'))
+def clock_on(ctx, name):
+    _post(ctx, name, "/v1/breaks", {"clock": True})
+
+
 @when("someone signed out asks for their reminders")
 def signed_out(ctx):
     ctx["resp"] = TestClient(app).get("/v1/breaks")
@@ -105,3 +110,8 @@ def parent_sees(ctx, parent, child, minutes):
     assert [k["breaks"]["play"] for k in kids if k["id"] == ctx[child]["id"]] == [
         minutes
     ]
+
+
+@then(parsers.parse('"{name}"\'s countdown clock is {state}'))
+def clock_is(ctx, name, state):
+    assert _get(ctx, name, "/v1/breaks").json()["clock"] is (state == "on")

@@ -58,6 +58,7 @@ def test_everyone_starts_with_30_minutes_play_5_minute_breaks_and_snooze():
         "break": 5,
         "snooze": 5,
         "canDismiss": True,
+        "clock": False,
         "managed": False,
     }
 
@@ -87,6 +88,8 @@ def test_an_adult_changes_their_own_and_can_always_dismiss():
         {"play": 30.5},
         {"play": True},
         {"enabled": "no"},
+        {"clock": "yes"},
+        {"clock": 1},
     ],
 )
 def test_settings_must_be_sensible(values):
@@ -127,6 +130,7 @@ def test_a_parent_sets_a_childs_times_and_whether_they_can_dismiss(family):
         "break": 10,
         "snooze": 2,
         "canDismiss": False,
+        "clock": False,
         "managed": True,
     }
     assert store.saved_by[zed.id] == mum.id
@@ -158,3 +162,29 @@ def test_once_the_link_is_undone_the_child_looks_after_their_own(family):
     got = breaks.settings_for(zed, store)
     assert got["managed"] is False and got["canDismiss"] is True
     breaks.save_own(zed, {"play": 60}, store)
+
+
+def test_the_clock_is_off_until_a_player_turns_it_on():
+    store = FakeStore()
+    me = _user("Me")
+    assert breaks.settings_for(me, store)["clock"] is False
+    breaks.save_own(me, {"clock": True}, store)
+    assert store.rows[me.id] == {"show_clock": True}
+    assert breaks.settings_for(me, store)["clock"] is True
+
+
+def test_a_child_may_turn_their_own_clock_on_and_off_but_nothing_else(family):
+    store, _, zed, tot = family
+    for child in (zed, tot):
+        assert breaks.save_own(child, {"clock": True}, store)["clock"] is True
+        assert breaks.save_own(child, {"clock": False}, store)["clock"] is False
+        with pytest.raises(breaks.BreaksError):
+            breaks.save_own(child, {"clock": True, "play": 240}, store)
+    assert all(row == {"show_clock": False} for row in store.rows.values())
+
+
+def test_a_parent_can_turn_a_childs_clock_on(family):
+    store, mum, zed, _ = family
+    breaks.save_for_child(mum, str(zed.id), {"clock": True}, store)
+    assert breaks.settings_for(zed, store)["clock"] is True
+    assert breaks.settings_for_children([zed.id], store)[str(zed.id)]["clock"] is True
