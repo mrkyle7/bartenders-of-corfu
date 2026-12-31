@@ -1655,6 +1655,7 @@ class FamilyBreaks(BaseModel):
     play: int | None = None
     snooze: int | None = None
     canDismiss: bool | None = None
+    clock: bool | None = None
     break_: int | None = Field(default=None, alias="break")
 
 
@@ -1666,8 +1667,9 @@ def _break_values(body) -> dict:
 @app.post("/v1/family/breaks")
 async def family_breaks(body: FamilyBreaks, request: Request):
     """A parent changes one of their children's break reminders: how long
-    they play before one, how long a break is, the snooze, whether they're on
-    and whether the child can dismiss them."""
+    they play before one, how long a break is, the snooze, whether they're on,
+    whether the child can dismiss them and whether live games show a
+    countdown to the next one."""
     user, err = _family_user(request)
     if err:
         return err
@@ -1688,6 +1690,7 @@ class BreakSettings(BaseModel):
     enabled: bool | None = None
     play: int | None = None
     snooze: int | None = None
+    clock: bool | None = None
     break_: int | None = Field(default=None, alias="break")
 
 

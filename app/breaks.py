@@ -11,7 +11,9 @@ This keeps each player's settings. Players change their own, unless they
 have a parent (a family link, or a child account a parent made): then only
 their parents can, from the family page, and they also choose whether the
 child may dismiss the reminder (``can_dismiss``). Without that, the child
-gets one snooze and then a break they can't skip.
+gets one snooze and then a break they can't skip. Whether live games show a
+small countdown to the next break (``clock``) is the one setting a child may
+change themselves, and their parents can change it too.
 
 Every function takes a ``store`` (``app.db.db``, or a stand-in in tests).
 """
@@ -26,6 +28,7 @@ DEFAULTS = {
     "break": 5,
     "snooze": 5,
     "canDismiss": True,
+    "clock": False,
 }
 LIMITS = {"play": (5, 240), "break": (1, 60), "snooze": (1, 30)}
 PHRASES = {"play": "of play", "break": "for a break", "snooze": "to snooze"}
@@ -36,7 +39,11 @@ COLUMNS = {
     "break": "break_minutes",
     "snooze": "snooze_minutes",
     "canDismiss": "can_dismiss",
+    "clock": "show_clock",
 }
+# What a player whose parent looks after their reminders may still change
+# themselves: whether live games show the countdown to their next break.
+OWN_CHOICE = {"clock"}
 
 
 class BreaksError(Exception):
@@ -86,7 +93,7 @@ def _clean(values: dict, for_child: bool) -> dict:
         if key not in values or values[key] is None:
             continue
         value = values[key]
-        if key in ("enabled", "canDismiss"):
+        if key in ("enabled", "canDismiss", "clock"):
             if not isinstance(value, bool):
                 raise BreaksError("That didn't work.")
             if key == "canDismiss" and not for_child:
@@ -105,10 +112,11 @@ def _clean(values: dict, for_child: bool) -> dict:
 
 
 def save_own(user: User, values: dict, store) -> dict:
-    """``user`` changes their own settings. Not for a child: their parent
-    does it."""
+    """``user`` changes their own settings. A child only changes the
+    clock: their parent does the rest."""
     if is_managed(user, store):
-        raise BreaksError("A grown-up looks after your break reminders.")
+        if not isinstance(values, dict) or set(values) - OWN_CHOICE:
+            raise BreaksError("A grown-up looks after your break reminders.")
     row = _clean(values, for_child=False)
     if row:
         store.save_break_settings(user.id, row, user.id)

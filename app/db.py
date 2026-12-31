@@ -735,7 +735,8 @@ class Db:
     # --- Break reminders (app/breaks.py) ---
 
     _BREAK_COLUMNS = (
-        "user_id,enabled,play_minutes,break_minutes,snooze_minutes,can_dismiss"
+        "user_id,enabled,play_minutes,break_minutes,snooze_minutes,can_dismiss,"
+        "show_clock"
     )
 
     def get_break_settings(self, user_id: UUID) -> dict | None:

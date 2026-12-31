@@ -33,6 +33,19 @@ Feature: Break reminders
     Then the response status should be 400
     And "Zed"'s reminders come after 30 minutes
 
+  Scenario: The countdown clock is off until a player turns it on
+    Then "Zed"'s countdown clock is off
+    When "Zed" turns his countdown clock on
+    Then the response status should be 200
+    And "Zed"'s countdown clock is on
+
+  Scenario: A child can turn their own countdown clock on
+    Given "Zed" is "Mum"'s child
+    When "Zed" turns his countdown clock on
+    Then the response status should be 200
+    And "Zed"'s countdown clock is on
+    And "Zed"'s reminders come after 30 minutes
+
   Scenario: Nobody else can change a child's reminders
     Given another player "Lou"
     When "Lou" sets "Zed"'s reminders to 20 minutes of play that he can't dismiss
