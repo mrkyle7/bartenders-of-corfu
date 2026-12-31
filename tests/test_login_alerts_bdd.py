@@ -167,6 +167,27 @@ def stranger_guest(ctx, name):
     _report_guest(ctx, name, "someone@gmail.com")
 
 
+def _tell_owner(ctx, title, email):
+    _client.cookies.clear()
+    ctx["resp"] = _client.post(
+        "/v1/activity/tell-owner",
+        json={"title": title, "body": "In Alba's voice", "path": "/admin/reports"},
+        headers={"Authorization": f"Bearer {game_token(email=email)}"},
+    )
+
+
+@when(parsers.parse('Spell Battle tells the owner "{title}"'))
+def spell_battle_tells(ctx, title):
+    _tell_owner(
+        ctx, title, "spell-battle-run@bartenders-464918.iam.gserviceaccount.com"
+    )
+
+
+@when(parsers.parse('something that isn\'t one of our games tells the owner "{title}"'))
+def stranger_tells(ctx, title):
+    _tell_owner(ctx, title, "someone@gmail.com")
+
+
 # ── Then ───────────────────────────────────────────────────────
 
 
@@ -185,6 +206,12 @@ def told_with_title(ctx, what, title):
     assert ctx["sent"], ctx["sent"]
     assert ctx["sent"][-1]["body"] == what
     assert ctx["sent"][-1]["title"] == title.replace("Bob", ctx["guest"])
+
+
+@then(parsers.parse('the owner is sent to "{url}" by "{title}"'))
+def sent_to(ctx, url, title):
+    [msg] = ctx["sent"]
+    assert (msg["title"], msg["url"]) == (title, url)
 
 
 @then("the owner was told once")

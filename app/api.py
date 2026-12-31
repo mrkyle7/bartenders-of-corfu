@@ -1349,6 +1349,12 @@ class GuestSeen(BaseModel):
     name: str
 
 
+def _game_token(request: Request) -> str:
+    """The identity token a game's server sends (``Authorization: Bearer``)."""
+    auth = request.headers.get("authorization", "")
+    return auth[7:] if auth.lower().startswith("bearer ") else ""
+
+
 @app.post("/v1/activity/guest-seen")
 async def activity_guest_seen(body: GuestSeen, request: Request):
     """A game's server saw a guest (someone playing without an account).
@@ -1357,12 +1363,35 @@ async def activity_guest_seen(body: GuestSeen, request: Request):
     Cloud Run service account (``Authorization: Bearer``), which also names
     the game. cheetahmoongames.com's /api/account/guest-seen passes it on.
     """
-    auth = request.headers.get("authorization", "")
-    token = auth[7:] if auth.lower().startswith("bearer ") else ""
-    place = await asyncio.to_thread(activity.verify_game, token)
+    place = await asyncio.to_thread(activity.verify_game, _game_token(request))
     if not place:
         return JSONResponse(status_code=401, content={"error": "Not a game"})
     activity.report_guest(place, body.name)
+    return JSONResponse(status_code=202, content={"ok": True})
+
+
+class TellOwner(BaseModel):
+    title: str
+    body: str = ""
+    path: str = "/"
+
+
+@app.post("/v1/activity/tell-owner")
+async def activity_tell_owner(body: TellOwner, request: Request):
+    """A game has something to tell the site's owner, such as a player
+    reporting a word that's said badly. The owner gets a notification that
+    opens ``path`` on the game's own site.
+
+    The game proves it's one of ours as for a guest.
+    cheetahmoongames.com's /api/account/tell-owner passes it on.
+    """
+    place = await asyncio.to_thread(activity.verify_game, _game_token(request))
+    if not place:
+        return JSONResponse(status_code=401, content={"error": "Not a game"})
+    # Sent before replying: Cloud Run slows the server down once it has.
+    await asyncio.to_thread(
+        activity.tell_owner, place, body.title, body.body, body.path
+    )
     return JSONResponse(status_code=202, content={"ok": True})
 
 
